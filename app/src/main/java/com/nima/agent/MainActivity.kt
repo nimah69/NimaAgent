@@ -1,12 +1,17 @@
 package com.nima.agent
 
 import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.text.TextUtils
 import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -16,7 +21,13 @@ class MainActivity : Activity() {
     private lateinit var prompt: EditText
     private lateinit var transcript: TextView
     private lateinit var sendButton: Button
+    private lateinit var stopButton: Button
+    private lateinit var accessibilityStatus: TextView
+    private lateinit var missionStatus: TextView
     private var requestInProgress = false
+    private var missionId = 0L
+    private var currentRequest: CloudChatRequest? = null
+    private var currentTask: Future<*>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,22 +36,25 @@ class MainActivity : Activity() {
         buildUi()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshAccessibilityStatus()
+    }
+
     private fun buildUi() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 18, 20, 14)
             setBackgroundColor(Color.rgb(248, 250, 252))
         }
-
         page.addView(TextView(this).apply {
             text = "Nima Agent"
             textSize = 25f
             setTextColor(Color.rgb(15, 23, 42))
             gravity = Gravity.CENTER_VERTICAL
         }, matchWrap())
-
         page.addView(TextView(this).apply {
-            text = "نسخه آزمایشی ۰٫۱ — اتصال به مدل ابری"
+            text = "نسخه آزمایشی ۰٫۲ — چت ابری و هسته کنترل محلی"
             textSize = 13f
             setTextColor(Color.DKGRAY)
         }, matchWrap())
@@ -49,7 +63,6 @@ class MainActivity : Activity() {
         model = field("شناسه مدل", "openai/gpt-4o-mini")
         apiKey = field("کلید API (فقط در حافظه این اجرا)", "")
         apiKey.inputType = 129
-
         val config = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(endpoint, matchWrap())
@@ -57,7 +70,39 @@ class MainActivity : Activity() {
             addView(apiKey, matchWrap())
         }
         page.addView(ScrollView(this).apply { addView(config) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.9f))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.8f))
+
+        page.addView(TextView(this).apply {
+            text = "دسترسی مشاهده رابط کاربری"
+            textSize = 15f
+            setTextColor(Color.rgb(15, 23, 42))
+        }, matchWrap())
+        accessibilityStatus = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, 3, 0, 3)
+        }
+        page.addView(accessibilityStatus, matchWrap())
+        page.addView(Button(this).apply {
+            text = "تنظیم دسترسی Accessibility"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }, matchWrap())
+
+        missionStatus = TextView(this).apply {
+            text = "وضعیت مأموریت: آماده"
+            textSize = 13f
+            setTextColor(Color.rgb(30, 41, 59))
+            setPadding(0, 5, 0, 5)
+        }
+        page.addView(missionStatus, matchWrap())
+        stopButton = Button(this).apply {
+            text = "توقف اضطراری"
+            isEnabled = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(185, 28, 28))
+            setOnClickListener { stopCurrentMission() }
+        }
+        page.addView(stopButton, matchWrap())
 
         transcript = TextView(this).apply {
             text = "آماده‌ام. ابتدا کلید API معتبر وارد کن.\n"
@@ -69,7 +114,7 @@ class MainActivity : Activity() {
         page.addView(ScrollView(this).apply {
             addView(transcript)
             isFillViewport = true
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.5f))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.2f))
 
         prompt = EditText(this).apply {
             hint = "دستور یا پیام خود را بنویس..."
@@ -79,7 +124,6 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP
         }
         page.addView(prompt, matchWrap())
-
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -95,15 +139,14 @@ class MainActivity : Activity() {
         actions.addView(sendButton, LinearLayout.LayoutParams(0, -2, 1f))
         actions.addView(clearButton, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(actions, matchWrap())
-
         page.addView(TextView(this).apply {
-            text = "در این نسخه هیچ کنترل خودکاری روی گوشی فعال نیست."
+            text = "Accessibility فعلاً فقط نام برنامه و نوع تغییر پنجره را می‌بیند؛ متن صفحه و ورودی‌ها خوانده نمی‌شوند و هیچ کلیکی انجام نمی‌شود."
             textSize = 11f
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
         }, matchWrap())
-
         setContentView(page)
+        refreshAccessibilityStatus()
     }
 
     private fun field(label: String, value: String): EditText =
@@ -115,9 +158,28 @@ class MainActivity : Activity() {
         }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val expected = ComponentName(this, NimaAccessibilityService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(
+            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(enabled)
+        return splitter.any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun refreshAccessibilityStatus() {
+        if (!::accessibilityStatus.isInitialized) return
+        accessibilityStatus.text = when {
+            NimaAccessibilityService.isConnected ->
+                "وضعیت: فعال و متصل | آخرین برنامه: ${NimaAccessibilityService.lastObservedPackage} | ${NimaAccessibilityService.lastEventType} | رویدادها: ${NimaAccessibilityService.observedEvents}"
+            isAccessibilityEnabled() -> "وضعیت: مجوز روشن است؛ سرویس هنوز متصل نشده."
+            else -> "وضعیت: غیرفعال"
+        }
+    }
 
     private fun sendMessage() {
         if (requestInProgress) return
@@ -125,7 +187,6 @@ class MainActivity : Activity() {
         val userText = prompt.text.toString().trim()
         val url = endpoint.text.toString().trim()
         val modelId = model.text.toString().trim()
-
         if (key.isBlank() || userText.isBlank() || url.isBlank() || modelId.isBlank()) {
             append("\nهمه فیلدها را تکمیل کن.")
             return
@@ -138,16 +199,44 @@ class MainActivity : Activity() {
         prompt.setText("")
         append("\n\nتو: $userText\nNima Agent: در حال دریافت پاسخ...")
         requestInProgress = true
+        missionId += 1
+        val thisMission = missionId
+        missionStatus.text = "وضعیت مأموریت: در حال اجرا"
+        stopButton.isEnabled = true
         sendButton.isEnabled = false
 
-        executor.execute {
-            val result = CloudChatClient.complete(url, key, modelId, userText)
+        val request = CloudChatRequest(url, key, modelId, userText)
+        currentRequest = request
+        currentTask = executor.submit {
+            val result = request.execute()
             runOnUiThread {
+                if (thisMission != missionId || isFinishing) return@runOnUiThread
                 requestInProgress = false
+                currentRequest = null
+                currentTask = null
                 sendButton.isEnabled = true
+                stopButton.isEnabled = false
+                missionStatus.text = "وضعیت مأموریت: پایان‌یافته"
                 append("\n$result")
             }
         }
+    }
+
+    private fun stopCurrentMission() {
+        if (!requestInProgress) {
+            append("\nمأموریت فعالی وجود ندارد.")
+            return
+        }
+        missionId += 1
+        currentRequest?.cancel()
+        currentTask?.cancel(true)
+        currentRequest = null
+        currentTask = null
+        requestInProgress = false
+        sendButton.isEnabled = true
+        stopButton.isEnabled = false
+        missionStatus.text = "وضعیت مأموریت: با توقف اضطراری لغو شد"
+        append("\n\nتوقف اضطراری: درخواست جاری لغو شد. اگر سرویس مقصد قبلاً درخواست را دریافت کرده باشد، توقف نمی‌تواند اثر آن را پس بگیرد.")
     }
 
     private fun append(text: String) {
@@ -155,6 +244,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        currentRequest?.cancel()
         executor.shutdownNow()
         super.onDestroy()
     }
