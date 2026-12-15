@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
@@ -130,6 +131,18 @@ class MainActivity : Activity() {
             maxLines = 4
             textSize = 16f
             gravity = Gravity.TOP
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) {
+                    rootScroll.postDelayed({
+                        if (!isFinishing) {
+                            val rect = Rect()
+                            getDrawingRect(rect)
+                            rootScroll.offsetDescendantRectToMyCoords(this, rect)
+                            rootScroll.smoothScrollTo(0, rect.bottom + 24)
+                        }
+                    }, 350)
+                }
+            }
         }
         page.addView(prompt, matchWrap())
         val actions = LinearLayout(this).apply {
