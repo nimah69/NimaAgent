@@ -11,24 +11,8 @@ android {
         applicationId = "com.nima.agent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
-    }
-
-    signingConfigs {
-        create("release") {
-            storeFile = file("release-keystore.jks")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-        }
-    }
-
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
-        }
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     compileOptions {
