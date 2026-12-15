@@ -22,7 +22,7 @@ class MainActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var prompt: EditText
     private lateinit var transcript: TextView
-    private lateinit var transcriptScroll: ScrollView
+    private lateinit var rootScroll: ScrollView
     private lateinit var sendButton: Button
     private lateinit var stopButton: Button
     private lateinit var accessibilityStatus: TextView
@@ -120,12 +120,9 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 12)
             setBackgroundColor(Color.WHITE)
         }
-        transcriptScroll = ScrollView(this).apply {
-            addView(transcript)
-            isFillViewport = true
-            isSmoothScrollingEnabled = true
-        }
-        page.addView(transcriptScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 260))
+        page.addView(transcript, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
 
         prompt = EditText(this).apply {
             hint = "دستور یا پیام خود را بنویس..."
@@ -156,8 +153,9 @@ class MainActivity : Activity() {
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
         }, matchWrap())
-        val rootScroll = ScrollView(this).apply {
+        rootScroll = ScrollView(this).apply {
             isFillViewport = true
+            isSmoothScrollingEnabled = true
             addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         setContentView(rootScroll)
@@ -258,8 +256,8 @@ class MainActivity : Activity() {
 
     private fun append(text: String) {
         transcript.append(text)
-        if (::transcriptScroll.isInitialized) {
-            transcriptScroll.post { transcriptScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        if (::rootScroll.isInitialized) {
+            rootScroll.post { rootScroll.fullScroll(ScrollView.FOCUS_DOWN) }
         }
     }
 
