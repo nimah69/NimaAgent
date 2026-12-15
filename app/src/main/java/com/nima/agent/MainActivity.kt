@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var prompt: EditText
     private lateinit var transcript: TextView
+    private lateinit var transcriptScroll: ScrollView
     private lateinit var sendButton: Button
     private lateinit var stopButton: Button
     private lateinit var accessibilityStatus: TextView
@@ -75,7 +76,7 @@ class MainActivity : Activity() {
             addView(apiKey, matchWrap())
         }
         page.addView(ScrollView(this).apply { addView(config) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.8f))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 132))
 
         page.addView(TextView(this).apply {
             text = "دسترسی مشاهده رابط کاربری"
@@ -90,7 +91,7 @@ class MainActivity : Activity() {
         page.addView(accessibilityStatus, matchWrap())
         screenPreview = TextView(this).apply { text = "در انتظار محتوای صفحه..."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(10, 10, 10, 10); setBackgroundColor(Color.WHITE) }
         page.addView(TextView(this).apply { text = "پیش‌نمایش محتوای قابل‌دسترسی صفحه (محلی)"; textSize = 14f; setTextColor(Color.rgb(15, 23, 42)) }, matchWrap())
-        page.addView(ScrollView(this).apply { addView(screenPreview) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150))
+        page.addView(ScrollView(this).apply { addView(screenPreview) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120))
         page.addView(Button(this).apply {
             text = "تنظیم دسترسی Accessibility"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -119,10 +120,12 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 12)
             setBackgroundColor(Color.WHITE)
         }
-        page.addView(ScrollView(this).apply {
+        transcriptScroll = ScrollView(this).apply {
             addView(transcript)
             isFillViewport = true
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.2f))
+            isSmoothScrollingEnabled = true
+        }
+        page.addView(transcriptScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 260))
 
         prompt = EditText(this).apply {
             hint = "دستور یا پیام خود را بنویس..."
@@ -153,7 +156,11 @@ class MainActivity : Activity() {
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
         }, matchWrap())
-        setContentView(page)
+        val rootScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        setContentView(rootScroll)
         refreshAccessibilityStatus()
         uiHandler.removeCallbacks(previewUpdater)
         uiHandler.post(previewUpdater)
@@ -251,6 +258,9 @@ class MainActivity : Activity() {
 
     private fun append(text: String) {
         transcript.append(text)
+        if (::transcriptScroll.isInitialized) {
+            transcriptScroll.post { transcriptScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        }
     }
 
     override fun onDestroy() {
