@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
 import android.graphics.Color
@@ -24,6 +26,9 @@ class MainActivity : Activity() {
     private lateinit var stopButton: Button
     private lateinit var accessibilityStatus: TextView
     private lateinit var missionStatus: TextView
+    private lateinit var screenPreview: TextView
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val previewUpdater = object : Runnable { override fun run() { if (::screenPreview.isInitialized && NimaAccessibilityService.isConnected) screenPreview.text = NimaAccessibilityService.latestScreenText; uiHandler.postDelayed(this, 1000) } }
     private var requestInProgress = false
     private var missionId = 0L
     private var currentRequest: CloudChatRequest? = null
@@ -83,6 +88,9 @@ class MainActivity : Activity() {
             setPadding(0, 3, 0, 3)
         }
         page.addView(accessibilityStatus, matchWrap())
+        screenPreview = TextView(this).apply { text = "در انتظار محتوای صفحه..."; textSize = 12f; setTextColor(Color.DKGRAY); setPadding(10, 10, 10, 10); setBackgroundColor(Color.WHITE) }
+        page.addView(TextView(this).apply { text = "پیش‌نمایش محتوای قابل‌دسترسی صفحه (محلی)"; textSize = 14f; setTextColor(Color.rgb(15, 23, 42)) }, matchWrap())
+        page.addView(ScrollView(this).apply { addView(screenPreview) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150))
         page.addView(Button(this).apply {
             text = "تنظیم دسترسی Accessibility"
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -140,13 +148,15 @@ class MainActivity : Activity() {
         actions.addView(clearButton, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(actions, matchWrap())
         page.addView(TextView(this).apply {
-            text = "Accessibility فعلاً فقط نام برنامه و نوع تغییر پنجره را می‌بیند؛ متن صفحه و ورودی‌ها خوانده نمی‌شوند و هیچ کلیکی انجام نمی‌شود."
+            text = "متن قابل‌دسترسی صفحه فقط به‌صورت محلی نمایش داده می‌شود؛ فیلدهای رمز پنهان می‌شوند و هیچ کلیک یا تایپی انجام نمی‌شود."
             textSize = 11f
             setTextColor(Color.DKGRAY)
             gravity = Gravity.CENTER
         }, matchWrap())
         setContentView(page)
         refreshAccessibilityStatus()
+        uiHandler.removeCallbacks(previewUpdater)
+        uiHandler.post(previewUpdater)
     }
 
     private fun field(label: String, value: String): EditText =
@@ -244,6 +254,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(previewUpdater)
         currentRequest?.cancel()
         executor.shutdownNow()
         super.onDestroy()
