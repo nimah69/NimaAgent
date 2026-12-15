@@ -111,7 +111,7 @@ class MainActivity : Activity() {
             hint = label
             setText(value)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
         }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
