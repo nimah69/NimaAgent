@@ -44,6 +44,16 @@ class SettingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         keyVault = ApiKeyVault(this)
         val prefs = getSharedPreferences("provider_settings", MODE_PRIVATE)
+        // Remove credentials and saved endpoints/models for providers that are no longer supported.
+        for (legacyId in 1..8) {
+            try { keyVault.save(legacyId.toString(), "") } catch (_: Exception) {}
+        }
+        prefs.edit().apply {
+            for (legacyId in 1..8) {
+                remove("endpoint_$legacyId")
+                remove("model_$legacyId")
+            }
+        }.apply()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -81,7 +91,7 @@ class SettingsActivity : Activity() {
         model = field(section, "شناسه مدل (چند مدل را با کاما جدا کن)", "", 10)
         section.addView(chip("دریافت فهرست مدل‌های رایگان OpenRouter") { loadFreeOpenRouterModels() },
             params(-1, -2, 8))
-                section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
+        section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
             params(-1, -2, 6))
         section.addView(chip("راهنمای اتصال رایگان APInex") { openApinexInfo() },
             params(-1, -2, 6))
@@ -233,14 +243,6 @@ class SettingsActivity : Activity() {
             }.show()
     }
 
-    private fun openOpenCodeInfo() {
-        AlertDialog.Builder(this).setTitle("مدل‌های رایگان OpenCode")
-            .setMessage("مدل‌های رایگان OpenCode فقط در برنامه رسمی خودش قابل استفاده‌اند و فراخوانی از برنامه‌های دیگر با خطای 403 رد می‌شود.")
-            .setNegativeButton("بستن", null)
-            .setPositiveButton("بازکردن وب‌سایت") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/download")))
-            }.show()
-    }
 
     private fun openSystemSettings(action: String) {
         try { startActivity(Intent(action)) } catch (e: Exception) { toast("بازکردن تنظیمات ناموفق بود: ${e.message}") }
