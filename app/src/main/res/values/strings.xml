@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">برای اجرای فرمان‌های انتخاب‌شده توسط کاربر، ساختار قابل‌دسترسی صفحه را می‌خواند و کلیک، تایپ غیررمز و اسکرول را انجام می‌دهد. ارسال اطلاعات به مدل فقط با اجازه کاربر انجام می‌شود.</string>
+    <string name="accessibility_service_description">هنگام مأموریت، متن صفحه را می‌خواند و به سرویس مدل می‌فرستد، برنامه باز می‌کند و کلیک، تایپ و اسکرول انجام می‌دهد.</string>
 </resources>
