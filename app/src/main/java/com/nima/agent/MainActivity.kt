@@ -4,10 +4,18 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
-import android.widget.*
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -17,61 +25,202 @@ class MainActivity : Activity() {
     private lateinit var model: EditText
     private lateinit var apiKey: EditText
     private lateinit var prompt: EditText
-    private lateinit var transcript: TextView
+    private lateinit var chat: LinearLayout
+    private lateinit var chatScroll: ScrollView
+    private lateinit var settingsCard: LinearLayout
     private lateinit var status: TextView
-    private lateinit var sendButton: Button
-    private lateinit var stopButton: Button
+    private lateinit var action: TextView
     private var runner: AgentRunner? = null
     private var task: Future<*>? = null
     private var consented = false
 
+    private val background = Color.rgb(244, 245, 251)
+    private val ink = Color.rgb(24, 27, 45)
+    private val muted = Color.rgb(110, 116, 139)
+    private val accent = Color.rgb(79, 70, 229)
+    private val danger = Color.rgb(220, 38, 38)
+    private val line = Color.rgb(226, 228, 240)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val page = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(this@MainActivity.background)
         }
-        fun <T : View> add(view: T): T { page.addView(view); return view }
-        fun input(label: String, value: String) = add(EditText(this).apply {
-            hint = label
-            setText(value)
-            setSingleLine(true)
+
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+        }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(label("Nima Agent", 21f, ink).apply { paint.isFakeBoldText = true })
+        status = label("", 12f, muted).apply {
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        titles.addView(status)
+        header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(chip("پاک‌کردن") { if (runner == null) welcome() })
+        header.addView(chip("تنظیمات") {
+            settingsCard.visibility = if (settingsCard.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         })
-        fun button(label: String, onClick: () -> Unit) = add(Button(this).apply {
-            text = label
-            setOnClickListener { onClick() }
-        })
-        add(TextView(this).apply { text = "Nima Agent — نسخه ۰٫۵"; textSize = 22f })
-        endpoint = input("نشانی API", "https://openrouter.ai/api/v1/chat/completions")
-        model = input("شناسه مدل", "openai/gpt-4o-mini")
-        apiKey = input("کلید API (فقط در حافظه این اجرا)", "")
+        root.addView(header)
+
+        settingsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(14))
+            background = shape(Color.WHITE, 18, line)
+        }
+        endpoint = setting("نشانی API", "https://openrouter.ai/api/v1/chat/completions")
+        model = setting("شناسه مدل", "openai/gpt-4o-mini")
+        apiKey = setting("کلید API (فقط تا بسته‌شدن برنامه)", "")
         apiKey.inputType = 129
-        status = add(TextView(this))
-        button("تنظیم دسترسی Accessibility") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        stopButton = button("توقف اضطراری") { stopCurrentMission() }
-        stopButton.isEnabled = false
-        stopButton.setTextColor(Color.rgb(185, 28, 28))
-        transcript = add(TextView(this).apply { textSize = 15f; setPadding(0, 12, 0, 12) })
-        prompt = add(EditText(this).apply { hint = "دستور خود را بنویس..."; minLines = 2 })
-        sendButton = button("ارسال به مدل") { send() }
-        button("پاک‌کردن گفتگو") { transcript.text = "" }
-        setContentView(ScrollView(this).apply { addView(page) })
+        settingsCard.addView(chip("تنظیم دسترسی Accessibility") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }, params(-1, -2, 12))
+        root.addView(settingsCard, params(-1, -2, 4).apply { setMargins(dp(12), dp(4), dp(12), 0) })
+
+        chat = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(12))
+        }
+        chatScroll = ScrollView(this).apply { addView(chat) }
+        root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.BOTTOM
+            setPadding(dp(12), dp(8), dp(12), dp(12))
+        }
+        prompt = EditText(this).apply {
+            hint = "دستور خود را بنویس..."
+            textSize = 15f
+            maxLines = 4
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = shape(Color.WHITE, 24, line)
+        }
+        bar.addView(prompt, LinearLayout.LayoutParams(0, -2, 1f))
+        action = label("ارسال", 15f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { if (runner == null) send() else stopCurrentMission() }
+        }
+        bar.addView(action, LinearLayout.LayoutParams(dp(68), dp(48)).apply { marginStart = dp(8) })
+        root.addView(bar)
+
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                view.setPadding(i.left, i.top, i.right, i.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(
+                    insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom
+                )
+            }
+            insets
+        }
+        setContentView(root)
+        lightSystemBars()
+        setRunning(false)
+        welcome()
+    }
+
+    private fun lightSystemBars() {
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        if (Build.VERSION.SDK_INT >= 30) {
+            val flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(flags, flags)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun params(width: Int, height: Int, top: Int) =
+        LinearLayout.LayoutParams(width, height).apply { topMargin = dp(top) }
+
+    private fun shape(fill: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+    }
+
+    private fun chip(value: String, onClick: () -> Unit) = label(value, 13f, accent).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = shape(Color.rgb(238, 237, 253), 20)
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun setting(title: String, value: String): EditText {
+        settingsCard.addView(label(title, 12f, muted), params(-1, -2, 6))
+        val field = EditText(this).apply {
+            setText(value)
+            textSize = 13f
+            setTextColor(ink)
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = shape(this@MainActivity.background, 12)
+        }
+        settingsCard.addView(field, params(-1, -2, 4))
+        return field
+    }
+
+    private fun bubble(message: String, mine: Boolean) {
+        val view = label(message, 15f, if (mine) Color.WHITE else ink).apply {
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setLineSpacing(0f, 1.15f)
+            maxWidth = (resources.displayMetrics.widthPixels * 0.82).toInt()
+            background = if (mine) shape(accent, 18) else shape(Color.WHITE, 18, line)
+            setTextIsSelectable(true)
+        }
+        chat.addView(view, params(-2, -2, 8).apply { gravity = if (mine) Gravity.START else Gravity.END })
+        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun welcome() {
+        chat.removeAllViews()
+        bubble("سلام! بگو روی گوشی چه کاری انجام بدهم.", false)
+        listOf("تنظیمات را باز کن", "پیام‌رسان را باز کن").forEach { example ->
+            chat.addView(chip(example) { prompt.setText(example) }, params(-2, -2, 8).apply { gravity = Gravity.END })
+        }
+    }
+
+    private fun setRunning(running: Boolean) {
+        action.text = if (running) "توقف" else "ارسال"
+        action.background = shape(if (running) danger else accent, 24)
     }
 
     override fun onResume() {
         super.onResume()
-        if (runner == null) status.text =
-            if (NimaAccessibilityService.isConnected) "وضعیت: سرویس متصل است" else "وضعیت: سرویس متصل نیست"
+        if (runner != null) return
+        status.text = if (NimaAccessibilityService.isConnected) "● سرویس متصل است"
+        else "○ سرویس متصل نیست (برای تنظیم لمس کن)"
     }
 
     private fun send() {
-        if (runner != null) return
         val key = apiKey.text.toString().trim()
-        val text = prompt.text.toString().trim()
+        val message = prompt.text.toString().trim()
         val url = endpoint.text.toString().trim()
         val modelId = model.text.toString().trim()
-        if (key.isEmpty() || text.isEmpty() || modelId.isEmpty() || !url.startsWith("https://")) {
-            transcript.append("\nهمه فیلدها را تکمیل کن (نشانی فقط HTTPS).")
+        if (message.isEmpty()) return
+        if (key.isEmpty() || modelId.isEmpty() || !url.startsWith("https://")) {
+            settingsCard.visibility = View.VISIBLE
+            bubble("کلید API، شناسه مدل و نشانی HTTPS را در تنظیمات وارد کن.", false)
             return
         }
         if (!consented) {
@@ -82,15 +231,16 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        val current = AgentRunner(this, url, key, modelId) { line -> runOnUiThread { status.text = line } }
+        val current = AgentRunner(this, url, key, modelId) { text -> runOnUiThread { status.text = text } }
         runner = current
         prompt.setText("")
-        transcript.append("\n\nتو: $text")
-        sendButton.isEnabled = false
-        stopButton.isEnabled = true
+        settingsCard.visibility = View.GONE
+        bubble(message, true)
+        status.text = "در حال انجام..."
+        setRunning(true)
         task = executor.submit {
             val result = try {
-                current.run(text)
+                current.run(message)
             } catch (_: InterruptedException) {
                 "مأموریت لغو شد."
             } catch (e: Exception) {
@@ -98,30 +248,30 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 if (runner === current) {
-                    finishMission()
-                    transcript.append("\nNima Agent: $result")
+                    finishMission("آماده")
+                    bubble(result, false)
                 }
             }
         }
     }
 
-    private fun finishMission() {
+    private fun finishMission(state: String) {
         runner = null
         task = null
-        sendButton.isEnabled = true
-        stopButton.isEnabled = false
+        status.text = state
+        setRunning(false)
     }
 
     fun stopCurrentMission() {
         val current = runner ?: return
         current.cancel()
         task?.cancel(true)
-        finishMission()
-        status.text = "وضعیت: با توقف اضطراری لغو شد"
+        finishMission("متوقف شد")
+        bubble("مأموریت متوقف شد.", false)
     }
 
     override fun onDestroy() {
-        stopCurrentMission()
+        runner?.cancel()
         executor.shutdownNow()
         super.onDestroy()
     }
