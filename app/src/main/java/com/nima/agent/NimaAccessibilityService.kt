@@ -27,11 +27,6 @@ class NimaAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         isConnected = true
         instance = this
-        try {
-            serviceInfo = serviceInfo.apply {
-                flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-            }
-        } catch (_: Exception) { }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
