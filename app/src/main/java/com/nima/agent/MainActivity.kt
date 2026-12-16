@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         chatScroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            addView(chat, ScrollView.LayoutParams(-1, -2))
+            addView(chat, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
