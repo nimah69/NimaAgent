@@ -1,0 +1,44 @@
+name: Build Brazil Numbers APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/brazilnumbers/**"
+      - ".github/workflows/brazilnumbers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Brazil Numbers APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Persian font
+        run: |
+          curl -fL \
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" \
+            -o apps/brazilnumbers/NotoNaskhArabic-Regular.ttf
+          test -s apps/brazilnumbers/NotoNaskhArabic-Regular.ttf
+
+      - name: Build APK with Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        id: buildozer
+        with:
+          workdir: apps/brazilnumbers
+          buildozer_version: stable
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Brazil-Numbers-APK
+          path: ${{ steps.buildozer.outputs.filename }}
+          if-no-files-found: error
+          retention-days: 7
