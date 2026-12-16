@@ -16,6 +16,8 @@ import android.view.WindowInsetsController
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.TextView
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -25,6 +27,10 @@ class MainActivity : Activity() {
     private lateinit var endpoint: EditText
     private lateinit var model: EditText
     private lateinit var apiKey: EditText
+    private lateinit var provider: Spinner
+    private lateinit var keyVault: ApiKeyVault
+    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "سرویس سازگار سفارشی")
+    private val providerEndpoints = listOf("https://openrouter.ai/api/v1/chat/completions", "https://api.groq.com/openai/v1/chat/completions", "https://generativelanguage.googleapis.com", "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions", "https://api.sambanova.ai/v1/chat/completions", "https://integrate.api.nvidia.com/v1/chat/completions", "https://api.z.ai/api/paas/v4/chat/completions", "https://api.openai.com/v1/chat/completions")
     private lateinit var prompt: EditText
     private lateinit var chat: LinearLayout
     private lateinit var chatScroll: ScrollView
@@ -67,17 +73,48 @@ class MainActivity : Activity() {
         })
         root.addView(header)
 
+        keyVault = ApiKeyVault(this)
         settingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(14))
             background = shape(Color.WHITE, 18, line)
         }
-        endpoint = setting("نشانی API", "https://openrouter.ai/api/v1/chat/completions")
-        model = setting("فهرست مدل‌ها (با کاما جدا کن؛ به‌ترتیب امتحان می‌شوند)", "openrouter/free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free,liquid/lfm3-1.7b:free")
-        apiKey = setting("کلید API (فقط تا بسته‌شدن برنامه)", "")
+        settingsCard.addView(label("ارائه‌دهنده هوش مصنوعی", 12f, muted), params(-1, -2, 6))
+        provider = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, providerNames)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        settingsCard.addView(provider, params(-1, -2, 4))
+        val savedPrefs = getSharedPreferences("provider_settings", MODE_PRIVATE)
+        val savedProvider = savedPrefs.getInt("provider_index", 0).coerceIn(providerNames.indices)
+        provider.setSelection(savedProvider)
+        endpoint = setting("نشانی API (خودکار؛ قابل ویرایش)", providerEndpoints[savedProvider])
+        model = setting("شناسه مدل یا فهرست مدل‌ها (با کاما جدا کن)", "openrouter/free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free,liquid/lfm3-1.7b:free")
+        apiKey = setting("کلید API این ارائه‌دهنده", "")
         apiKey.inputType = 129
+        try { apiKey.setText(keyVault.read(savedProvider.toString())) } catch (_: Exception) { apiKey.setText("") }
+        provider.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val previous = savedPrefs.getInt("provider_index", savedProvider).coerceIn(providerNames.indices)
+                try { keyVault.save(previous.toString(), apiKey.text.toString()) } catch (_: Exception) {}
+                endpoint.setText(savedPrefs.getString("endpoint_$position", providerEndpoints[position]))
+                model.setText(savedPrefs.getString("model_$position", if (position == 0) "openrouter/free" else ""))
+                try { apiKey.setText(keyVault.read(position.toString())) } catch (_: Exception) { apiKey.setText("") }
+                savedPrefs.edit().putInt("provider_index", position).apply()
+            }
+        }
+        settingsCard.addView(chip("ذخیره امن کلید و تنظیمات") {
+            try {
+                keyVault.save(provider.selectedItemPosition.toString(), apiKey.text.toString())
+                savedPrefs.edit().putInt("provider_index", provider.selectedItemPosition)
+                    .putString("endpoint_${provider.selectedItemPosition}", endpoint.text.toString())
+                    .putString("model_${provider.selectedItemPosition}", model.text.toString()).apply()
+                bubble("کلید API با Android Keystore رمزگذاری و ذخیره شد.", false)
+            } catch (e: Exception) { bubble("ذخیره کلید انجام نشد: ${e.message}", false) }
+        }, params(-1, -2, 8))
         settingsCard.addView(label(
-            "همه مدل‌ها از همین نشانی API و کلید استفاده می‌کنند. در خطاهای سهمیه، شلوغی یا نبود مدل، برنامه سراغ مدل بعدی می‌رود؛ خطاهای کلید و سیاست دسترسی را تکرار نمی‌کند.",
+            "برای Gemini قالب درخواست اختصاصی و برای سایر گزینه‌ها قالب سازگار با OpenAI استفاده می‌شود. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود. شناسه مدل و محدودیت رایگان را در پنل رسمی همان سرویس بررسی کن.",
             11f, muted
         ), params(-1, -2, 4))
         settingsCard.addView(label("دسترسی‌های موردنیاز", 14f, ink).apply {
@@ -287,6 +324,11 @@ class MainActivity : Activity() {
         val message = prompt.text.toString().trim()
         val url = endpoint.text.toString().trim()
         val modelId = model.text.toString().trim()
+        try { keyVault.save(provider.selectedItemPosition.toString(), key) } catch (_: Exception) {}
+        getSharedPreferences("provider_settings", MODE_PRIVATE).edit()
+            .putInt("provider_index", provider.selectedItemPosition)
+            .putString("endpoint_${provider.selectedItemPosition}", url)
+            .putString("model_${provider.selectedItemPosition}", modelId).apply()
         if (message.isEmpty()) return
         if (isBrightnessRequest(message) && !Settings.System.canWrite(this)) {
             AlertDialog.Builder(this).setTitle("مجوز تغییر روشنایی")
