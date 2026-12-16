@@ -51,7 +51,11 @@ class ProviderQuotaLedger(context: Context) {
         return lines.joinToString("\n") + "\n\n$resetHint\nشمارنده محلی درخواست‌های دارای پاسخ HTTP از همین نصب را می‌شمارد؛ مصرف خارج از برنامه یا خطاهای قبل از دریافت پاسخ را نمی‌بیند. سقف رسمی فقط در صورت دریافت هدر از سرویس نمایش داده می‌شود."
     }
 
-    private fun nextReset(zone: ZoneId): String {\n        val next = java.time.ZonedDateTime.now(zone).toLocalDate().plusDays(1).atStartOfDay(zone)\n        return DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss").withZone(ZoneId.systemDefault()).format(next.toInstant())\n    }\n\n    private fun parseDurationMillis(value: String): Long? {
+    private fun nextReset(zone: ZoneId): String {
+        val next = java.time.ZonedDateTime.now(zone).toLocalDate().plusDays(1).atStartOfDay(zone)
+        return DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss").withZone(ZoneId.systemDefault()).format(next.toInstant())
+    }
+\n    private fun parseDurationMillis(value: String): Long? {
         val regex = Regex("(?:(\\d+(?:\\.\\d+)?)h)?(?:(\\d+(?:\\.\\d+)?)m)?(?:(\\d+(?:\\.\\d+)?)s)?")
         val match = regex.matchEntire(value.trim()) ?: return null
         val h = match.groupValues[1].toDoubleOrNull() ?: 0.0
