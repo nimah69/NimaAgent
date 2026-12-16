@@ -1,6 +1,7 @@
 package com.nima.agent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -233,7 +234,9 @@ class MainActivity : Activity() {
         stopButton.isEnabled = true
         sendButton.isEnabled = false
 
-        val request = CloudChatRequest(url, key, modelId, userText)
+        val screenContext = NimaAccessibilityService.latestScreenText.take(5000)
+        val agentPrompt = "متن فعلی صفحه:\n" + screenContext + "\n\nتو عامل کنترل گوشی هستی. در صورت نیاز دقیقاً یک دستور در انتهای پاسخ بده: ACTION:scroll_forward یا ACTION:scroll_backward یا ACTION:click|متن عنصر یا ACTION:type|متن. برای رمز، پرداخت، خرید، حذف یا ارسال پیام هیچ اقدامی پیشنهاد نکن. فقط یک اقدام در هر پاسخ."
+        val request = CloudChatRequest(url, key, modelId, "$userText\n\n$agentPrompt")
         currentRequest = request
         currentTask = executor.submit {
             val result = request.execute()
@@ -245,11 +248,32 @@ class MainActivity : Activity() {
                 sendButton.isEnabled = true
                 stopButton.isEnabled = false
                 missionStatus.text = "وضعیت مأموریت: پایان‌یافته"
-                append("\n$result")
+                handleAgentResponse(result)
             }
         }
     }
 
+    private fun handleAgentResponse(raw: String) {
+        val command = raw.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("ACTION:") }
+        if (command == null) { append("\n$raw"); return }
+        val parts = command.removePrefix("ACTION:").split("|", limit = 2)
+        val action = parts[0].trim()
+        val argument = parts.getOrNull(1)?.trim().orEmpty()
+        if (action == "scroll_forward" || action == "scroll_backward") {
+            val result = NimaAccessibilityService.instance?.performLocalAction(action) ?: "سرویس Accessibility متصل نیست."
+            append("\nاقدام عامل: $result"); return
+        }
+        if (action == "click" || action == "type") {
+            val description = if (action == "click") "کلیک روی «$argument»" else "تایپ متن در فیلد فعال"
+            AlertDialog.Builder(this).setTitle("تأیید اقدام عامل").setMessage("$description\n\nاین اقدام فقط پس از تأیید تو اجرا می‌شود.")
+                .setNegativeButton("لغو", null).setPositiveButton("اجرا") { _, _ ->
+                    val result = NimaAccessibilityService.instance?.performLocalAction(action, argument, argument) ?: "سرویس Accessibility متصل نیست."
+                    append("\nاقدام عامل: $result")
+                }.show()
+            append("\nعامل یک اقدام نیازمند تأیید پیشنهاد کرده است."); return
+        }
+        append("\n$raw")
+    }
     private fun stopCurrentMission() {
         if (!requestInProgress) {
             append("\nمأموریت فعالی وجود ندارد.")
