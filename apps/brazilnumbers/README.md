@@ -28,3 +28,6 @@ generates 20 unique strings per press.
 **Important:** these are syntactically formatted random test values. They are
 not verified as unassigned, inactive, or non-real phone numbers. Do not use
 them to contact people or services.
+
+
+Build workflow added to the main branch; a push to this directory starts the APK build.
