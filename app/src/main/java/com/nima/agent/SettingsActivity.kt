@@ -27,17 +27,10 @@ class SettingsActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var quotaView: TextView
     private lateinit var keyVault: ApiKeyVault
-    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی", "Token Harbor (رایگان)", "APInex (رایگان)")
+    private val providerIds = listOf(0, 9, 10)
+    private val providerNames = listOf("OpenRouter (فقط مدل رایگان)", "Token Harbor (رایگان)", "APInex (رایگان)")
     private val providerEndpoints = listOf(
         "https://openrouter.ai/api/v1/chat/completions",
-        "https://api.groq.com/openai/v1/chat/completions",
-        "https://generativelanguage.googleapis.com",
-        "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions",
-        "https://api.sambanova.ai/v1/chat/completions",
-        "https://integrate.api.nvidia.com/v1/chat/completions",
-        "https://api.z.ai/api/paas/v4/chat/completions",
-        "https://opencode.ai/inference/openai/v1/chat/completions",
-        "https://api.openai.com/v1/chat/completions",
         "https://tokenharbor.ai/v1/chat/completions",
         "https://api.apinex.bond/v1/chat/completions"
     )
@@ -81,23 +74,21 @@ class SettingsActivity : Activity() {
         provider = Spinner(this).apply {
             adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, providerNames)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setSelection(prefs.getInt("provider_index", 0).coerceIn(providerNames.indices))
+            setSelection(providerIds.indexOf(prefs.getInt("provider_index", 0)).takeIf { it >= 0 } ?: 0)
         }
         section.addView(provider, params(-1, -2, 4))
         endpoint = field(section, "نشانی API", "", 10)
         model = field(section, "شناسه مدل (چند مدل را با کاما جدا کن)", "", 10)
         section.addView(chip("دریافت فهرست مدل‌های رایگان OpenRouter") { loadFreeOpenRouterModels() },
             params(-1, -2, 8))
-        section.addView(chip("راهنمای مدل‌های رایگان OpenCode") { openOpenCodeInfo() },
-            params(-1, -2, 6))
-        section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
+                section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
             params(-1, -2, 6))
         section.addView(chip("راهنمای اتصال رایگان APInex") { openApinexInfo() },
             params(-1, -2, 6))
         apiKey = field(section, "کلید API این ارائه‌دهنده", "", 10).apply { inputType = 129 }
         section.addView(chip("ذخیره امن کلید و تنظیمات") { saveSettings(true) }, params(-1, -2, 10))
         section.addView(label(
-            "کلید هر ارائه‌دهنده جداگانه با Android Keystore رمزگذاری می‌شود. برای APInex فقط شناسه free/deepseek-v4.1-flash را انتخاب کن تا درخواست به مسیر رایگان ارسال شود. سهمیه رایگان محدود است؛ هیچ مدل پولی یا جایگزین خودکاری تنظیم نشده است.",
+            "فقط ارائه‌دهنده‌ها و مدل‌های رایگان در دسترس‌اند. در OpenRouter فهرست مدل‌ها فقط مدل‌های دارای پسوند :free را نشان می‌دهد. کلید هر سرویس با Android Keystore رمزگذاری می‌شود؛ سهمیه رایگان ممکن است محدود باشد و تغییر کند.",
             12f, muted
         ), params(-1, -2, 10))
         content.addView(section)
@@ -136,19 +127,22 @@ class SettingsActivity : Activity() {
         provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val previous = prefs.getInt("provider_index", position).coerceIn(providerNames.indices)
-                if (previous != position && ::apiKey.isInitialized) saveProviderOnly(previous)
-                endpoint.setText(prefs.getString("endpoint_$position", providerEndpoints[position]))
-                model.setText(prefs.getString("model_$position", defaultModel(position)))
-                try { apiKey.setText(keyVault.read(position.toString())) } catch (_: Exception) { apiKey.setText("") }
-                prefs.edit().putInt("provider_index", position).apply()
+                val id = providerIds[position]
+                val previous = prefs.getInt("provider_index", id)
+                if (previous != id && ::apiKey.isInitialized) saveProviderOnly(previous)
+                endpoint.setText(prefs.getString("endpoint_$id", providerEndpoints[position]))
+                model.setText(prefs.getString("model_$id", defaultModel(id)))
+                try { apiKey.setText(keyVault.read(id.toString())) } catch (_: Exception) { apiKey.setText("") }
+                prefs.edit().putInt("provider_index", id).apply()
                 refreshQuota()
             }
         }
-        val initial = provider.selectedItemPosition
-        endpoint.setText(prefs.getString("endpoint_$initial", providerEndpoints[initial]))
-        model.setText(prefs.getString("model_$initial", defaultModel(initial)))
-        try { apiKey.setText(keyVault.read(initial.toString())) } catch (_: Exception) { apiKey.setText("") }
+        val initial = provider.selectedItemPosition.coerceIn(providerIds.indices)
+        val initialId = providerIds[initial]
+        endpoint.setText(prefs.getString("endpoint_$initialId", providerEndpoints[initial]))
+        model.setText(prefs.getString("model_$initialId", defaultModel(initialId)))
+        try { apiKey.setText(keyVault.read(initialId.toString())) } catch (_: Exception) { apiKey.setText("") }
+        prefs.edit().putInt("provider_index", initialId).apply()
         refreshQuota()
     }
 
@@ -167,7 +161,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun saveSettings(showMessage: Boolean) {
-        val index = provider.selectedItemPosition
+        val index = providerIds[provider.selectedItemPosition.coerceIn(providerIds.indices)]
         try {
             keyVault.save(index.toString(), apiKey.text.toString())
             getSharedPreferences("provider_settings", MODE_PRIVATE).edit()
@@ -181,13 +175,13 @@ class SettingsActivity : Activity() {
 
     private fun refreshQuota() {
         if (!::quotaView.isInitialized || !::provider.isInitialized || !::model.isInitialized) return
-        val index = provider.selectedItemPosition.coerceIn(providerNames.indices)
+        val index = providerIds[provider.selectedItemPosition.coerceIn(providerIds.indices)]
         val models = model.text.toString().split(',', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         quotaView.text = ProviderQuotaLedger(this).summary(index.toString(), models, providerNames[index].substringBefore(" ("))
     }
 
     private fun loadFreeOpenRouterModels() {
-        if (provider.selectedItemPosition != 0) { toast("ابتدا OpenRouter را انتخاب کن."); return }
+        if (providerIds[provider.selectedItemPosition] != 0) { toast("ابتدا OpenRouter را انتخاب کن."); return }
         val key = apiKey.text.toString().trim()
         if (key.isEmpty()) { toast("ابتدا کلید API را وارد کن."); return }
         toast("در حال دریافت فهرست مدل‌ها...")
