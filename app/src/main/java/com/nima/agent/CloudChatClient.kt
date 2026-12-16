@@ -10,7 +10,8 @@ class CloudChatRequest(
     private val endpoint: String,
     private val apiKey: String,
     private val model: String,
-    private val prompt: String
+    private val prompt: String,
+    private val onQuota: (String, Map<String, String>) -> Unit = { _, _ -> }
 ) {
     private val cancelled = AtomicBoolean(false)
     @Volatile private var connection: HttpURLConnection? = null
@@ -62,9 +63,12 @@ class CloudChatRequest(
                 active.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 if (cancelled.get()) return "درخواست لغو شد."
                 val code = active.responseCode
+                val headers = listOf("x-ratelimit-remaining-requests", "x-ratelimit-limit-requests", "x-ratelimit-reset-requests", "retry-after")
+                    .mapNotNull { name -> active.getHeaderField(name)?.let { name to it } }.toMap()
                 val response = (if (code in 200..299) active.inputStream else active.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (cancelled.get()) return "درخواست لغو شد."
+                onQuota(candidate, headers)
                 if (code in 200..299) {
                     val json = JSONObject(response)
                     val answer = if (isGemini) {

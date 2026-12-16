@@ -15,6 +15,7 @@ class AgentRunner(
     private val url: String,
     private val key: String,
     private val model: String,
+    private val onQuota: (String, Map<String, String>) -> Unit,
     private val status: (String) -> Unit
 ) {
     @Volatile private var cancelled = false
@@ -92,7 +93,7 @@ class AgentRunner(
         // Conversation must never activate Accessibility or issue device actions.
         if (!AgentCore.requiresDeviceControl(task)) {
             checkActive()
-            val req = CloudChatRequest(url, key, model, buildChatPrompt(task))
+            val req = CloudChatRequest(url, key, model, buildChatPrompt(task), onQuota)
             request = req
             val raw = req.execute()
             checkActive()
@@ -112,7 +113,7 @@ class AgentRunner(
                 checkActive()
                 val screen = service.snapshot()
                 val own = screen.pkg == activity.packageName
-                val req = CloudChatRequest(url, key, model, buildPrompt(task, apps, screen, own, history))
+                val req = CloudChatRequest(url, key, model, buildPrompt(task, apps, screen, own, history), onQuota)
                 request = req
                 checkActive()
                 val raw = req.execute()

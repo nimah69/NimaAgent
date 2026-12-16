@@ -29,6 +29,8 @@ class MainActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var provider: Spinner
     private lateinit var keyVault: ApiKeyVault
+    private lateinit var quotaLedger: ProviderQuotaLedger
+    private lateinit var quotaView: TextView
     private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی")
     private val providerEndpoints = listOf("https://openrouter.ai/api/v1/chat/completions", "https://api.groq.com/openai/v1/chat/completions", "https://generativelanguage.googleapis.com", "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions", "https://api.sambanova.ai/v1/chat/completions", "https://integrate.api.nvidia.com/v1/chat/completions", "https://api.z.ai/api/paas/v4/chat/completions", "https://opencode.ai/inference/openai/v1/chat/completions", "https://api.openai.com/v1/chat/completions")
     private lateinit var prompt: EditText
@@ -74,6 +76,7 @@ class MainActivity : Activity() {
         root.addView(header)
 
         keyVault = ApiKeyVault(this)
+        quotaLedger = ProviderQuotaLedger(this)
         settingsCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(14))
@@ -104,6 +107,7 @@ class MainActivity : Activity() {
                 model.setText(savedPrefs.getString("model_$position", if (position == 0) "openrouter/free" else ""))
                 try { apiKey.setText(keyVault.read(position.toString())) } catch (_: Exception) { apiKey.setText("") }
                 savedPrefs.edit().putInt("provider_index", position).apply()
+                updateQuotaDisplay()
             }
         }
         settingsCard.addView(chip("ذخیره امن کلید و تنظیمات") {
@@ -112,6 +116,7 @@ class MainActivity : Activity() {
                 savedPrefs.edit().putInt("provider_index", provider.selectedItemPosition)
                     .putString("endpoint_${provider.selectedItemPosition}", endpoint.text.toString())
                     .putString("model_${provider.selectedItemPosition}", model.text.toString()).apply()
+                updateQuotaDisplay()
                 bubble("کلید API با Android Keystore رمزگذاری و ذخیره شد.", false)
             } catch (e: Exception) { bubble("ذخیره کلید انجام نشد: ${e.message}", false) }
         }, params(-1, -2, 8))
@@ -119,6 +124,14 @@ class MainActivity : Activity() {
             "برای Gemini قالب درخواست اختصاصی و برای سایر گزینه‌ها قالب سازگار با OpenAI استفاده می‌شود. OpenCode Console اعتباری است و رایگان محسوب نمی‌شود. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود. شناسه مدل و محدودیت رایگان را در پنل رسمی همان سرویس بررسی کن.",
             11f, muted
         ), params(-1, -2, 4))
+        settingsCard.addView(label("پایش سهمیه و زمان ریست", 14f, ink).apply { paint.isFakeBoldText = true }, params(-1, -2, 12))
+        quotaView = label("", 12f, muted).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = shape(this@MainActivity.background, 12)
+            textDirection = View.TEXT_DIRECTION_RTL
+        }
+        settingsCard.addView(quotaView, params(-1, -2, 4))
+        updateQuotaDisplay()
         settingsCard.addView(label("دسترسی‌های موردنیاز", 14f, ink).apply {
             paint.isFakeBoldText = true
         }, params(-1, -2, 10))
@@ -321,11 +334,19 @@ class MainActivity : Activity() {
             normalized.contains("نورنمایشگر") || normalized.contains("روشنایینمایشگر")
     }
 
+    private fun updateQuotaDisplay() {
+        if (!::quotaView.isInitialized || !::quotaLedger.isInitialized || !::provider.isInitialized || !::model.isInitialized) return
+        val index = provider.selectedItemPosition.coerceIn(providerNames.indices)
+        val models = model.text.toString().split(',', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        quotaView.text = quotaLedger.summary(index.toString(), models, providerNames[index].substringBefore(" ("))
+    }
+
     private fun send() {
         val key = apiKey.text.toString().trim()
         val message = prompt.text.toString().trim()
         val url = endpoint.text.toString().trim()
         val modelId = model.text.toString().trim()
+        if (::quotaView.isInitialized) updateQuotaDisplay()
         try { keyVault.save(provider.selectedItemPosition.toString(), key) } catch (_: Exception) {}
         getSharedPreferences("provider_settings", MODE_PRIVATE).edit()
             .putInt("provider_index", provider.selectedItemPosition)
@@ -353,7 +374,12 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        val current = AgentRunner(this, url, key, modelId) { text -> runOnUiThread { status.text = text } }
+        val selectedProvider = provider.selectedItemPosition
+        val current = AgentRunner(this, url, key, modelId,
+            { usedModel, headers ->
+                quotaLedger.record(selectedProvider.toString(), usedModel, headers)
+                runOnUiThread { updateQuotaDisplay() }
+            }) { text -> runOnUiThread { status.text = text } }
         runner = current
         prompt.setText("")
         settingsCard.visibility = View.GONE
