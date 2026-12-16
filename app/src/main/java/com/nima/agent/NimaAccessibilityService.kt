@@ -50,7 +50,7 @@ class NimaAccessibilityService : AccessibilityService() {
     }
 
 
-    fun performLocalAction(action: String, target: String = "", value: String = ""): String {
+    fun performLocalAction(action: String, target: String = "", value: String = "", confirmed: Boolean = false): String {
         val root = rootInActiveWindow ?: return "صفحه فعال در دسترس نیست."
         try {
             when (action.lowercase()) {
@@ -59,7 +59,7 @@ class NimaAccessibilityService : AccessibilityService() {
                 "click" -> {
                     if (target.isBlank()) return "هدف کلیک مشخص نیست."
                     val sensitiveTerms = listOf("پرداخت", "خرید", "حذف", "ارسال", "انتشار", "ثبت نهایی", "تأیید نهایی", "انتقال", "سفارش", "شارژ", "برداشت", "تراکنش", "delete", "pay", "purchase", "send", "publish", "transfer", "checkout", "confirm")
-                    if (sensitiveTerms.any { target.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: هدف کلیک حساس تشخیص داده شد."
+                    if (!confirmed && sensitiveTerms.any { target.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: هدف کلیک حساس تشخیص داده شد."
                     val matches = root.findAccessibilityNodeInfosByText(target)
                     for (node in matches) {
                         var candidate: AccessibilityNodeInfo? = node
@@ -67,7 +67,7 @@ class NimaAccessibilityService : AccessibilityService() {
                         while (candidate != null && depth++ < 8) {
                             if (candidate.isClickable) {
                                 val label = listOf(candidate.text?.toString(), candidate.contentDescription?.toString()).filterNotNull().joinToString(" ")
-                                if (sensitiveTerms.any { label.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: عنصر کلیک حساس تشخیص داده شد."
+                                if (!confirmed && sensitiveTerms.any { label.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: عنصر کلیک حساس تشخیص داده شد."
                                 if (candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "روی هدف انتخاب‌شده کلیک شد."
                             }
                             candidate = candidate.parent
@@ -87,7 +87,7 @@ class NimaAccessibilityService : AccessibilityService() {
                         ancestor = ancestor.parent
                     }
                     val sensitiveFieldTerms = listOf("رمز", "گذرواژه", "کلمه عبور", "کد تایید", "کد تأیید", "یکبار مصرف", "یک‌بارمصرف", "cvv", "otp", "password", "verification code", "card number")
-                    if (sensitiveFieldTerms.any { context.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: فیلد ورودی حساس تشخیص داده شد."
+                    if (!confirmed && sensitiveFieldTerms.any { context.contains(it, ignoreCase = true) }) return "REQUIRES_CONFIRMATION: فیلد ورودی حساس تشخیص داده شد."
                     val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.take(500)) }
                     return if (focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) "متن در فیلد فعال وارد شد." else "تایپ در این فیلد ممکن نشد."
                 }
