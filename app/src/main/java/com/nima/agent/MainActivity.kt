@@ -99,11 +99,15 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, 0)
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                // Keep the composer above the keyboard, or above the navigation bar
+                // when the keyboard is hidden. max() avoids double-counting insets.
+                val bottomInset = maxOf(bars.bottom, ime.bottom)
+                view.setPadding(bars.left, bars.top, bars.right, bottomInset)
             } else {
                 @Suppress("DEPRECATION")
                 view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, 0)
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
             insets
         }
