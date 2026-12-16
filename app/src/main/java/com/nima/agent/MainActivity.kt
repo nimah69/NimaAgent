@@ -375,7 +375,7 @@ class MainActivity : Activity() {
             return
         }
         val selectedProvider = provider.selectedItemPosition
-        val current = AgentRunner(this, url, key, modelId, selectedProvider.toString(),
+        val current = AgentRunner(this, url, key, modelId,
             { usedModel, headers ->
                 quotaLedger.record(selectedProvider.toString(), usedModel, headers)
                 runOnUiThread { updateQuotaDisplay() }
