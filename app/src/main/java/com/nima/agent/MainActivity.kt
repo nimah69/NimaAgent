@@ -238,11 +238,11 @@ class MainActivity : Activity() {
             var instruction = userText
             var finalResult = ""
             var steps = 0
-            while (steps < 8 && thisMission == missionId && !Thread.currentThread().isInterrupted) {
+            while (steps < 12 && thisMission == missionId && !Thread.currentThread().isInterrupted) {
                 val screenContext = NimaAccessibilityService.latestScreenText.take(5000)
                 val agentPrompt = "تو عامل کنترل گوشی هستی. درخواست کاربر: " + instruction +
                     "\\nمتن فعلی صفحه: " + screenContext +
-                    "\\nاگر اقدام لازم است دقیقاً یک خط دستور بده: ACTION:scroll_forward یا ACTION:scroll_backward یا ACTION:click|متن دقیق عنصر یا ACTION:type|متن. اگر کار تمام است یا اقدام امن/قابل‌اعتماد ممکن نیست، پاسخ عادی بده. در این چرخه فقط اسکرول را خودکار انجام بده. کلیک و تایپ فقط با تأیید کاربر انجام می‌شود. برای رمز، پرداخت، خرید، حذف یا ارسال پیام اقدام نکن."
+                    "\\nدر هر نوبت حداکثر یک دستور دقیق بده: ACTION:scroll_forward یا ACTION:scroll_backward یا ACTION:click|متن دقیق عنصر یا ACTION:type|متن. پیمایش، بازکردن برنامه/منو/صفحه، کلیک‌های عادی و تایپ در فیلدهای عادی را انجام بده. برای پرداخت، خرید، انتقال وجه، حذف، ارسال/انتشار محتوا، ثبت نهایی سفارش و تأییدهای برگشت‌ناپذیر اقدام نکن و از کاربر اجازه بخواه. اگر کار تمام است پاسخ عادی بده. بعد از هر اقدام با متن تازه صفحه تصمیم بگیر و از تکرار بی‌نتیجه خودداری کن."
                 val request = CloudChatRequest(url, key, modelId, agentPrompt)
                 currentRequest = request
                 val result = request.execute()
@@ -254,27 +254,38 @@ class MainActivity : Activity() {
                     break
                 }
                 val action = command.removePrefix("ACTION:").trim()
-                if (action == "scroll_forward" || action == "scroll_backward") {
-                    val actionResult = NimaAccessibilityService.instance?.performLocalAction(action)
-                        ?: "سرویس Accessibility متصل نیست."
-                    steps++
-                    runOnUiThread {
-                        if (thisMission == missionId && !isFinishing) {
-                            missionStatus.text = "وضعیت مأموریت: مرحله $steps از ۸ | $actionResult"
-                        }
-                    }
-                    if (!actionResult.contains("انجام شد")) {
-                        finalResult = actionResult
-                        break
-                    }
-                    Thread.sleep(450)
-                    instruction = "پس از اسکرول، صفحه جدید را بررسی کن و اگر لازم است مرحله بعدی را انجام بده؛ در غیر این صورت نتیجه را اعلام کن."
-                    continue
+                val parts = action.split("|", limit = 2)
+                val actionName = parts[0].trim().lowercase()
+                val argument = parts.getOrNull(1)?.trim().orEmpty()
+                if (actionName !in setOf("scroll_forward", "scroll_backward", "click", "type")) {
+                    finalResult = result
+                    break
                 }
-                finalResult = result
-                break
+                if ((actionName == "click" || actionName == "type") && argument.isBlank()) {
+                    finalResult = "دستور عامل هدف یا متن مشخصی نداشت."
+                    break
+                }
+                val actionResult = NimaAccessibilityService.instance?.performLocalAction(
+                    actionName, if (actionName == "click") argument else "", if (actionName == "type") argument else ""
+                ) ?: "سرویس Accessibility متصل نیست."
+                if (actionResult.startsWith("REQUIRES_CONFIRMATION:")) {
+                    finalResult = "ACTION:$actionName|$argument"
+                    break
+                }
+                steps++
+                runOnUiThread {
+                    if (thisMission == missionId && !isFinishing) missionStatus.text = "وضعیت مأموریت: مرحله $steps از ۱۲ | $actionResult"
+                }
+                if (!actionResult.contains("انجام شد") && !actionResult.contains("کلیک شد") && !actionResult.contains("وارد شد")) {
+                    finalResult = actionResult
+                    break
+                }
+                Thread.sleep(500)
+                instruction = "اقدام قبلی انجام شد. صفحه جدید را از روی متن فعلی بررسی کن و مرحله بعدی مأموریت اصلی را انجام بده؛ اگر کار تمام شده پاسخ نهایی بده."
+                continue
+
             }
-            if (steps >= 8 && finalResult.isBlank()) finalResult = "برای ایمنی، مأموریت پس از ۸ اقدام متوقف شد."
+            if (steps >= 12 && finalResult.isBlank()) finalResult = "برای ایمنی، مأموریت پس از ۱۲ اقدام متوقف شد."
             if (finalResult.isBlank() && thisMission != missionId) finalResult = "مأموریت لغو شد."
             runOnUiThread {
                 if (thisMission != missionId || isFinishing) return@runOnUiThread
@@ -297,16 +308,16 @@ class MainActivity : Activity() {
         val argument = parts.getOrNull(1)?.trim().orEmpty()
         if (action == "scroll_forward" || action == "scroll_backward") {
             val result = NimaAccessibilityService.instance?.performLocalAction(action) ?: "سرویس Accessibility متصل نیست."
-            append("\nاقدام عامل: $result"); return
+            append("\\nاقدام عامل: $result"); return
         }
         if (action == "click" || action == "type") {
-            val description = if (action == "click") "کلیک روی «$argument»" else "تایپ متن در فیلد فعال"
-            AlertDialog.Builder(this).setTitle("تأیید اقدام عامل").setMessage("$description\n\nاین اقدام فقط پس از تأیید تو اجرا می‌شود.")
+            val description = if (action == "click") "کلیک روی «$argument»" else "تایپ متن در فیلد"
+            AlertDialog.Builder(this).setTitle("تأیید اقدام حساس").setMessage("$description\\n\\nاین اقدام حساس تشخیص داده شده؛ فقط با تأیید تو اجرا می‌شود.")
                 .setNegativeButton("لغو", null).setPositiveButton("اجرا") { _, _ ->
                     val result = NimaAccessibilityService.instance?.performLocalAction(action, argument, argument) ?: "سرویس Accessibility متصل نیست."
-                    append("\nاقدام عامل: $result")
+                    append("\\nاقدام عامل: $result")
                 }.show()
-            append("\nعامل یک اقدام نیازمند تأیید پیشنهاد کرده است."); return
+            append("\\nاقدام حساس برای تأیید تو متوقف شد."); return
         }
         append("\n$raw")
     }
