@@ -241,7 +241,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun stopCurrentMission() {
+    fun stopCurrentMission() {
         val current = runner ?: return
         current.cancel(); task?.cancel(true)
         runner = null; task = null; status.text = "متوقف شد"; setRunning(false)
