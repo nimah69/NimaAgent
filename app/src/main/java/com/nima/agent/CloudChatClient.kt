@@ -10,7 +10,8 @@ class CloudChatRequest(
     private val endpoint: String,
     private val apiKey: String,
     private val model: String,
-    private val prompt: String
+    private val prompt: String,
+    private val onQuota: (String, Map<String, String>) -> Unit = { _, _ -> }
 ) {
     private val cancelled = AtomicBoolean(false)
     @Volatile private var connection: HttpURLConnection? = null
@@ -62,6 +63,8 @@ class CloudChatRequest(
                 active.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 if (cancelled.get()) return "درخواست لغو شد."
                 val code = active.responseCode
+                val headers = listOf("x-ratelimit-remaining-requests", "x-ratelimit-limit-requests", "x-ratelimit-reset-requests", "retry-after")
+                    .mapNotNull { name -> active.getHeaderField(name)?.let { name to it } }.toMap()
                 val response = (if (code in 200..299) active.inputStream else active.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (cancelled.get()) return "درخواست لغو شد."
@@ -75,7 +78,7 @@ class CloudChatRequest(
                         json.optJSONArray("choices")?.optJSONObject(0)
                             ?.optJSONObject("message")?.optString("content")
                     }?.takeIf { !it.isNullOrBlank() }
-                    if (answer != null) return answer
+                    if (answer != null) { onQuota(candidate, headers); return answer }
                     lastError = "مدل $candidate پاسخ قابل‌خواندن نداد."
                 } else {
                     lastError = "خطای سرویس برای $candidate ($code): ${response.take(900)}"
