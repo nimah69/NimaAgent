@@ -15,6 +15,12 @@ class AgentCoreTest {
         assertTrue(AgentCore.requiresDeviceControl("به مریم پیام بده"))
     }
 
+    @Test fun brightnessActionIsRecognized() {
+        assertTrue("adjust_brightness" in AgentCore.ACTIONS)
+        assertTrue(AgentCore.requiresDeviceControl("نور صفحه رو زیاد کن"))
+        assertTrue(AgentCore.requiresDeviceControl("نور صفحه رو کم کن"))
+    }
+
     @Test fun matching() {
         assertEquals(2, AgentCore.matchApps("پيام رسان", apps).size)
         assertEquals("c", AgentCore.matchApps("تنظیمات", apps).single().pkg)

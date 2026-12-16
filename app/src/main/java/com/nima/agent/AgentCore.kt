@@ -6,7 +6,7 @@ data class AppInfo(val label: String, val pkg: String)
 data class AgentCommand(val action: String, val id: Int, val arg: String)
 
 object AgentCore {
-    val ACTIONS = setOf("open_app", "click", "type", "scroll_forward", "scroll_backward", "ask_user", "done")
+    val ACTIONS = setOf("open_app", "click", "type", "scroll_forward", "scroll_backward", "adjust_brightness", "ask_user", "done")
 
     fun normalize(s: String): String = s.lowercase()
         .replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک')

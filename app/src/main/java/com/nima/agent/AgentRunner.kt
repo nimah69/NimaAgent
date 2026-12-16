@@ -2,6 +2,7 @@ package com.nima.agent
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.provider.Settings
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -152,6 +153,30 @@ class AgentRunner(
     private fun execute(
         service: NimaAccessibilityService, cmd: AgentCommand, screen: Screen, own: Boolean, apps: List<AppInfo>
     ): String? {
+        if (cmd.action == "adjust_brightness") {
+            val delta = cmd.arg.toIntOrNull() ?: return "مقدار تغییر روشنایی نامعتبر است."
+            if (!Settings.System.canWrite(activity)) {
+                return "برای تغییر مستقیم نور صفحه، مجوز «Modify system settings» را برای Nima Agent فعال کن؛ سپس دوباره دستور بده."
+            }
+            return try {
+                val current = Settings.System.getInt(
+                    activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128
+                )
+                val target = (current + delta).coerceIn(10, 255)
+                val written = Settings.System.putInt(
+                    activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, target
+                )
+                if (!written) "سیستم اجازه تغییر روشنایی را نداد."
+                else {
+                    val actual = Settings.System.getInt(
+                        activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, current
+                    )
+                    if (actual == target) null else "مقدار روشنایی به مقدار درخواستی نرسید."
+                }
+            } catch (e: Exception) {
+                "خطا در تغییر روشنایی: ${e.message}"
+            }
+        }
         if (cmd.action == "open_app") {
             val matches = AgentCore.matchApps(cmd.arg, apps)
             if (matches.isEmpty()) return "برنامه پیدا نشد."
@@ -210,6 +235,8 @@ class AgentRunner(
         appendLine("""کلیک روی عنصر ۴: {"action":"click","id":4}""")
         appendLine("""تایپ: {"action":"type","id":2,"arg":"متن"}""")
         appendLine("""اسکرول: {"action":"scroll_forward"} یا {"action":"scroll_backward"}""")
+        appendLine("""افزایش نور صفحه: {"action":"adjust_brightness","arg":"40"}؛ کاهش نور: {"action":"adjust_brightness","arg":"-40"}.""")
+        appendLine("برای تغییر نور صفحه از adjust_brightness استفاده کن، نه بازکردن تنظیمات یا کلیک روی نوار روشنایی. arg مقدار تغییر عددی بین -255 تا 255 است؛ برای «زیاد کن» مقدار 40 و برای «کم کن» مقدار -40 بده.")
         appendLine("""پرسش کوتاه در صورت ابهام: {"action":"ask_user","arg":"کدام پیام‌رسان؟"}""")
         appendLine("""پاسخ به گفتگو یا گزارش پایان کار: {"action":"done","arg":"سلام! چه کاری انجام بدهم؟"}""")
         appendLine("فقط درخواست صریح کاربر برای تغییر یا کنترل گوشی را اجرا کن. سلام، احوال‌پرسی، سؤال، درخواست توضیح و گفت‌وگوی عادی هرگز مجوز بازکردن برنامه یا لمس صفحه نیست.")
