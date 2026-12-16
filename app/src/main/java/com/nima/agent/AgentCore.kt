@@ -15,6 +15,11 @@ object AgentCore {
     /** Separate explicit phone-control requests from ordinary conversation. */
     fun requiresDeviceControl(message: String): Boolean {
         val n = normalize(message)
+        // How-to questions describe an operation; they do not authorize the
+        // agent to perform that operation on the device.
+        val informationalPrefixes = listOf("چطور", "چگونه", "بهچهصورت", "روش", "راه")
+        if (informationalPrefixes.any { n.startsWith(it) }) return false
+
         val actionPhrases = listOf(
             "بازکن", "بازکنید", "بازکردن", "اجراکن", "راهاندازی", "بروبه", "واردشو",
             "کلیککن", "لمسکن", "اسکرولکن", "بالاببر", "پایینببر",
