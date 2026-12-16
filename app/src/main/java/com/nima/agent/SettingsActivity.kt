@@ -27,7 +27,7 @@ class SettingsActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var quotaView: TextView
     private lateinit var keyVault: ApiKeyVault
-    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی", "Token Harbor (رایگان)")
+    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی", "Token Harbor (رایگان)", "APInex (رایگان)")
     private val providerEndpoints = listOf(
         "https://openrouter.ai/api/v1/chat/completions",
         "https://api.groq.com/openai/v1/chat/completions",
@@ -38,7 +38,8 @@ class SettingsActivity : Activity() {
         "https://api.z.ai/api/paas/v4/chat/completions",
         "https://opencode.ai/inference/openai/v1/chat/completions",
         "https://api.openai.com/v1/chat/completions",
-        "https://tokenharbor.ai/v1/chat/completions"
+        "https://tokenharbor.ai/v1/chat/completions",
+        "https://api.apinex.bond/v1/chat/completions"
     )
     private val bg = Color.rgb(244, 245, 251)
     private val ink = Color.rgb(24, 27, 45)
@@ -91,10 +92,12 @@ class SettingsActivity : Activity() {
             params(-1, -2, 6))
         section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
             params(-1, -2, 6))
+        section.addView(chip("راهنمای اتصال رایگان APInex") { openApinexInfo() },
+            params(-1, -2, 6))
         apiKey = field(section, "کلید API این ارائه‌دهنده", "", 10).apply { inputType = 129 }
         section.addView(chip("ذخیره امن کلید و تنظیمات") { saveSettings(true) }, params(-1, -2, 10))
         section.addView(label(
-            "کلید هر ارائه‌دهنده جداگانه با Android Keystore رمزگذاری می‌شود. برای Token Harbor از مدل deepseek-v4.1-flash:free استفاده کن؛ این شناسه از سهمیه رایگان هفتگی استفاده می‌کند و نباید مدل پولی را جایگزین آن کنی.",
+            "کلید هر ارائه‌دهنده جداگانه با Android Keystore رمزگذاری می‌شود. برای APInex فقط شناسه free/deepseek-v4.1-flash را انتخاب کن تا درخواست به مسیر رایگان ارسال شود. سهمیه رایگان محدود است؛ هیچ مدل پولی یا جایگزین خودکاری تنظیم نشده است.",
             12f, muted
         ), params(-1, -2, 10))
         content.addView(section)
@@ -152,6 +155,7 @@ class SettingsActivity : Activity() {
     private fun defaultModel(index: Int): String = when (index) {
         0 -> "openrouter/free"
         9 -> "deepseek-v4.1-flash:free"
+        10 -> "free/deepseek-v4.1-flash"
         else -> ""
     }
 
@@ -216,6 +220,22 @@ class SettingsActivity : Activity() {
             .setNegativeButton("بستن", null)
             .setPositiveButton("ساخت کلید API") { _, _ ->
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tokenharbor.ai/dashboard/api-keys")))
+            }.show()
+    }
+
+    private fun openApinexInfo() {
+        AlertDialog.Builder(this).setTitle("اتصال رایگان DeepSeek از APInex")
+            .setMessage(
+                "۱) در APInex حساب بساز و از داشبورد API Key دریافت کن.\n" +
+                "۲) ارائه‌دهنده APInex (رایگان) را انتخاب کن و کلید را وارد کن.\n" +
+                "۳) نشانی API و مدل رایگان به‌صورت پیش‌فرض تنظیم شده‌اند:\n" +
+                "https://api.apinex.bond/v1/chat/completions\n" +
+                "free/deepseek-v4.1-flash\n\n" +
+                "طبق کاتالوگ فعلی APInex، تعرفه این شناسه صفر و محدودیت رایگان ۱۵ درخواست در دقیقه برای هر حساب است. سهمیه نامحدود یا تضمین‌شده نیست و ممکن است تغییر کند. فقط شناسه دارای پیشوند free/ را استفاده کن."
+            )
+            .setNegativeButton("بستن", null)
+            .setPositiveButton("ساخت حساب و کلید API") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://apinex.bond/models/free-deepseek-v4-1-flash")))
             }.show()
     }
 
