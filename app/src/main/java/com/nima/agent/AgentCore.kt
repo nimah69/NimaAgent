@@ -12,6 +12,21 @@ object AgentCore {
         .replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک')
         .replace("\u200c", "").replace(Regex("\\s+"), "")
 
+    /** Separate explicit phone-control requests from ordinary conversation. */
+    fun requiresDeviceControl(message: String): Boolean {
+        val n = normalize(message)
+        val actionPhrases = listOf(
+            "بازکن", "بازکنید", "بازکردن", "اجراکن", "راهاندازی", "بروبه", "واردشو",
+            "کلیککن", "لمسکن", "اسکرولکن", "بالاببر", "پایینببر",
+            "زیادکن", "کمکن", "روشنکن", "خاموشکن", "فعالکن", "غیرفعالکن",
+            "تغییربده", "عوضکن", "تنظیمکن", "بفرست", "ارسالکن", "پیامبده",
+            "تماسبگیر", "حذفکن", "پاککن", "نصبکن", "دانلودکن", "تایپکن",
+            "بنویس", "انتخابکن", "ثبتکن", "ذخیرهکن", "پخشکن", "متوقفکن",
+            "قفلکن", "بازکرده", "ارسالکن", "واردکن"
+        )
+        return actionPhrases.any { n.contains(it) }
+    }
+
     fun matchApps(query: String, apps: List<AppInfo>): List<AppInfo> {
         val q = normalize(query)
         if (q.isEmpty()) return emptyList()
