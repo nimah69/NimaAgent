@@ -6,6 +6,15 @@ import org.junit.Test
 class AgentCoreTest {
     private val apps = listOf(AppInfo("پیام‌رسان بله", "a"), AppInfo("پیام‌رسان ایتا", "b"), AppInfo("تنظیمات", "c"))
 
+    @Test fun separatesConversationFromPhoneControl() {
+        assertFalse(AgentCore.requiresDeviceControl("سلام"))
+        assertFalse(AgentCore.requiresDeviceControl("حالت چطوره؟"))
+        assertFalse(AgentCore.requiresDeviceControl("چطور فونت گوشی را تغییر بدهم؟"))
+        assertTrue(AgentCore.requiresDeviceControl("واتساپ رو باز کن"))
+        assertTrue(AgentCore.requiresDeviceControl("نور صفحه رو زیاد کن"))
+        assertTrue(AgentCore.requiresDeviceControl("به مریم پیام بده"))
+    }
+
     @Test fun matching() {
         assertEquals(2, AgentCore.matchApps("پيام رسان", apps).size)
         assertEquals("c", AgentCore.matchApps("تنظیمات", apps).single().pkg)
