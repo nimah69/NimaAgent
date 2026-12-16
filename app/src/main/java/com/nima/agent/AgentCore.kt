@@ -41,10 +41,13 @@ object AgentCore {
         "cvv", "otp", "password", "verification code", "card number", "pin code"
     )
 
-    /** Unlabelled targets are ambiguous, so they count as sensitive. */
+    /** Confirm only when the visible label indicates a consequential action.
+     * An empty label alone is not proof of risk; otherwise ordinary unlabeled
+     * navigation controls would trigger repeated, unnecessary confirmations.
+     */
     fun isSensitive(label: String): Boolean {
         val n = normalize(label)
-        return n.isEmpty() || sensitive.any { n.contains(normalize(it)) }
+        return n.isNotEmpty() && sensitive.any { n.contains(normalize(it)) }
     }
 
     fun isSecretField(label: String): Boolean {
