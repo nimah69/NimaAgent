@@ -73,9 +73,13 @@ class MainActivity : Activity() {
             background = shape(Color.WHITE, 18, line)
         }
         endpoint = setting("نشانی API", "https://openrouter.ai/api/v1/chat/completions")
-        model = setting("شناسه مدل", "openai/gpt-4o-mini")
+        model = setting("فهرست مدل‌ها (با کاما جدا کن؛ به‌ترتیب امتحان می‌شوند)", "openrouter/free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free,liquid/lfm3-1.7b:free")
         apiKey = setting("کلید API (فقط تا بسته‌شدن برنامه)", "")
         apiKey.inputType = 129
+        settingsCard.addView(label(
+            "همه مدل‌ها از همین نشانی API و کلید استفاده می‌کنند. در خطاهای سهمیه، شلوغی یا نبود مدل، برنامه سراغ مدل بعدی می‌رود؛ خطاهای کلید و سیاست دسترسی را تکرار نمی‌کند.",
+            11f, muted
+        ), params(-1, -2, 4))
         settingsCard.addView(label("دسترسی‌های موردنیاز", 14f, ink).apply {
             paint.isFakeBoldText = true
         }, params(-1, -2, 10))
