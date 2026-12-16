@@ -55,7 +55,8 @@ class ProviderQuotaLedger(context: Context) {
         val next = java.time.ZonedDateTime.now(zone).toLocalDate().plusDays(1).atStartOfDay(zone)
         return DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss").withZone(ZoneId.systemDefault()).format(next.toInstant())
     }
-\n    private fun parseDurationMillis(value: String): Long? {
+
+    private fun parseDurationMillis(value: String): Long? {
         val regex = Regex("(?:(\\d+(?:\\.\\d+)?)h)?(?:(\\d+(?:\\.\\d+)?)m)?(?:(\\d+(?:\\.\\d+)?)s)?")
         val match = regex.matchEntire(value.trim()) ?: return null
         val h = match.groupValues[1].toDoubleOrNull() ?: 0.0
