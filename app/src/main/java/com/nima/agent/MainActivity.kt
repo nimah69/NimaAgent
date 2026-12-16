@@ -92,7 +92,9 @@ class MainActivity : Activity() {
         val savedProvider = savedPrefs.getInt("provider_index", 0).coerceIn(providerNames.indices)
         provider.setSelection(savedProvider)
         endpoint = setting("نشانی API (خودکار؛ قابل ویرایش)", providerEndpoints[savedProvider])
-        model = setting("شناسه مدل یا فهرست مدل‌ها (با کاما جدا کن)", "openrouter/free,nvidia/nemotron-3.5-lightning:free,z-ai/glm-5.3:free,liquid/lfm3-1.7b:free")
+        model = setting("شناسه مدل یا فهرست مدل‌ها (با کاما جدا کن)", "openrouter/free")
+        settingsCard.addView(chip("دریافت فهرست مدل‌های رایگان OpenRouter") { loadFreeOpenRouterModels() }, params(-1, -2, 8))
+        settingsCard.addView(chip("استفاده از مدل‌های رایگان در OpenCode") { openOpenCodeFreeModels() }, params(-1, -2, 6))
         apiKey = setting("کلید API این ارائه‌دهنده", "")
         apiKey.inputType = 129
         try { apiKey.setText(keyVault.read(savedProvider.toString())) } catch (_: Exception) { apiKey.setText("") }
@@ -121,7 +123,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) { bubble("ذخیره کلید انجام نشد: ${e.message}", false) }
         }, params(-1, -2, 8))
         settingsCard.addView(label(
-            "برای Gemini قالب درخواست اختصاصی و برای سایر گزینه‌ها قالب سازگار با OpenAI استفاده می‌شود. OpenCode Console اعتباری است و رایگان محسوب نمی‌شود. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود. شناسه مدل و محدودیت رایگان را در پنل رسمی همان سرویس بررسی کن.",
+            "OpenCode رایگان فقط داخل برنامه رسمی خودش کار می‌کند. در NimaAgent فقط مدل‌های رایگان OpenRouter از کاتالوگ زنده و با قیمت ورودی و خروجی صفر انتخاب می‌شوند؛ سهمیه رایگان محدود است. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود.",
             11f, muted
         ), params(-1, -2, 4))
         settingsCard.addView(label("پایش سهمیه و زمان ریست", 14f, ink).apply { paint.isFakeBoldText = true }, params(-1, -2, 12))
@@ -332,6 +334,41 @@ class MainActivity : Activity() {
             .replace(" ", "").replace("‌", "").lowercase()
         return normalized.contains("نورصفحه") || normalized.contains("روشناییصفحه") ||
             normalized.contains("نورنمایشگر") || normalized.contains("روشنایینمایشگر")
+    }
+
+    private fun loadFreeOpenRouterModels() {
+        if (provider.selectedItemPosition != 0) { bubble("برای دریافت کاتالوگ رایگان، ابتدا ارائه‌دهنده OpenRouter را انتخاب کن.", false); return }
+        val key = apiKey.text.toString().trim()
+        if (key.isEmpty()) { bubble("ابتدا کلید API رایگان OpenRouter را وارد کن.", false); return }
+        bubble("در حال دریافت فهرست زنده مدل‌های رایگان...", false)
+        executor.submit {
+            try {
+                val models = FreeModelCatalog.fetchOpenRouter(key)
+                runOnUiThread {
+                    if (models.isEmpty()) bubble("مدل رایگان قابل انتخابی دریافت نشد؛ اتصال، کلید و کاتالوگ را بررسی کن.", false)
+                    else {
+                        val labels = models.map { it.name + " · " + it.id }.toTypedArray()
+                        AlertDialog.Builder(this).setTitle("مدل‌های رایگان OpenRouter")
+                            .setItems(labels) { _, which ->
+                                model.setText(models[which].id)
+                                getSharedPreferences("provider_settings", MODE_PRIVATE).edit().putString("model_0", models[which].id).apply()
+                                updateQuotaDisplay()
+                                bubble("مدل " + models[which].id + " انتخاب شد؛ سهمیه رایگان محدود است.", false)
+                            }.setNegativeButton("بستن", null).show()
+                    }
+                }
+            } catch (e: Exception) { runOnUiThread { bubble("دریافت کاتالوگ ناموفق بود: " + e.message, false) } }
+        }
+    }
+
+    private fun openOpenCodeFreeModels() {
+        AlertDialog.Builder(this).setTitle("مدل‌های رایگان OpenCode")
+            .setMessage("مدل‌های رایگان OpenCode فقط داخل برنامه رسمی OpenCode قابل استفاده‌اند و فراخوانی مستقیم از NimaAgent با خطای 403 رد می‌شود. در OpenCode از فهرست /models یک مدل رایگان انتخاب کن. این مسیر مدل را به NimaAgent متصل نمی‌کند.")
+            .setNegativeButton("فعلاً نه", null)
+            .setPositiveButton("بازکردن OpenCode") { _, _ ->
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/download"))) }
+                catch (e: Exception) { bubble("بازکردن صفحه OpenCode ممکن نشد: " + e.message, false) }
+            }.show()
     }
 
     private fun updateQuotaDisplay() {
