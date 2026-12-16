@@ -234,12 +234,48 @@ class MainActivity : Activity() {
         stopButton.isEnabled = true
         sendButton.isEnabled = false
 
-        val screenContext = NimaAccessibilityService.latestScreenText.take(5000)
-        val agentPrompt = "متن فعلی صفحه:\n" + screenContext + "\n\nتو عامل کنترل گوشی هستی. در صورت نیاز دقیقاً یک دستور در انتهای پاسخ بده: ACTION:scroll_forward یا ACTION:scroll_backward یا ACTION:click|متن عنصر یا ACTION:type|متن. برای رمز، پرداخت، خرید، حذف یا ارسال پیام هیچ اقدامی پیشنهاد نکن. فقط یک اقدام در هر پاسخ."
-        val request = CloudChatRequest(url, key, modelId, "$userText\n\n$agentPrompt")
-        currentRequest = request
         currentTask = executor.submit {
-            val result = request.execute()
+            var instruction = userText
+            var finalResult = ""
+            var steps = 0
+            while (steps < 8 && thisMission == missionId && !Thread.currentThread().isInterrupted) {
+                val screenContext = NimaAccessibilityService.latestScreenText.take(5000)
+                val agentPrompt = "تو عامل کنترل گوشی هستی. درخواست کاربر: " + instruction +
+                    "\\nمتن فعلی صفحه: " + screenContext +
+                    "\\nاگر اقدام لازم است دقیقاً یک خط دستور بده: ACTION:scroll_forward یا ACTION:scroll_backward یا ACTION:click|متن دقیق عنصر یا ACTION:type|متن. اگر کار تمام است یا اقدام امن/قابل‌اعتماد ممکن نیست، پاسخ عادی بده. در این چرخه فقط اسکرول را خودکار انجام بده. کلیک و تایپ فقط با تأیید کاربر انجام می‌شود. برای رمز، پرداخت، خرید، حذف یا ارسال پیام اقدام نکن."
+                val request = CloudChatRequest(url, key, modelId, agentPrompt)
+                currentRequest = request
+                val result = request.execute()
+                currentRequest = null
+                if (thisMission != missionId || Thread.currentThread().isInterrupted) break
+                val command = result.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("ACTION:") }
+                if (command == null) {
+                    finalResult = result
+                    break
+                }
+                val action = command.removePrefix("ACTION:").trim()
+                if (action == "scroll_forward" || action == "scroll_backward") {
+                    val actionResult = NimaAccessibilityService.instance?.performLocalAction(action)
+                        ?: "سرویس Accessibility متصل نیست."
+                    steps++
+                    runOnUiThread {
+                        if (thisMission == missionId && !isFinishing) {
+                            missionStatus.text = "وضعیت مأموریت: مرحله $steps از ۸ | $actionResult"
+                        }
+                    }
+                    if (!actionResult.contains("انجام شد")) {
+                        finalResult = actionResult
+                        break
+                    }
+                    Thread.sleep(450)
+                    instruction = "پس از اسکرول، صفحه جدید را بررسی کن و اگر لازم است مرحله بعدی را انجام بده؛ در غیر این صورت نتیجه را اعلام کن."
+                    continue
+                }
+                finalResult = result
+                break
+            }
+            if (steps >= 8 && finalResult.isBlank()) finalResult = "برای ایمنی، مأموریت پس از ۸ اقدام متوقف شد."
+            if (finalResult.isBlank() && thisMission != missionId) finalResult = "مأموریت لغو شد."
             runOnUiThread {
                 if (thisMission != missionId || isFinishing) return@runOnUiThread
                 requestInProgress = false
@@ -248,7 +284,7 @@ class MainActivity : Activity() {
                 sendButton.isEnabled = true
                 stopButton.isEnabled = false
                 missionStatus.text = "وضعیت مأموریت: پایان‌یافته"
-                handleAgentResponse(result)
+                handleAgentResponse(finalResult)
             }
         }
     }
