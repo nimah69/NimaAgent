@@ -18,7 +18,9 @@ class AgentCoreTest {
 
     @Test fun safety() {
         assertTrue(AgentCore.isSensitive("ارسال"))
-        assertTrue(AgentCore.isSensitive(""))
+        assertFalse(AgentCore.isSensitive(""))
+        assertFalse(AgentCore.isSensitive("جستجو"))
+        assertTrue(AgentCore.isSensitive("ارسال پیام"))
         assertFalse(AgentCore.isSensitive("جستجو"))
     }
 }
