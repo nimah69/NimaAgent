@@ -115,8 +115,11 @@ class NimaAccessibilityService : AccessibilityService() {
                     if (matches.size > 1) return "ASK_USER:چند عنصر با این عنوان وجود دارد؛ شناسه دقیق عنصر را از پیش‌نمایش مشخص کن."
                     val matched = matches.single()
                     val label = nodeLabel(matched)
-                    if (!confirmed && AgentSafety.isSensitiveTarget("$target $label")) {
-                        return "REQUIRES_CONFIRMATION: عنصر احتمالاً حساس است."
+                    val semanticLabel = listOf(
+                        matched.text?.toString(), matched.contentDescription?.toString()
+                    ).filterNotNull().joinToString(" ").trim()
+                    if (!confirmed && (semanticLabel.isBlank() || AgentSafety.isSensitiveTarget("$target $label"))) {
+                        return "REQUIRES_CONFIRMATION: عنصر بدون برچسب روشن یا احتمالاً حساس است."
                     }
                     var candidate: AccessibilityNodeInfo? = matched
                     var candidateOwned = false
