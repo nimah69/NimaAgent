@@ -29,8 +29,8 @@ class MainActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var provider: Spinner
     private lateinit var keyVault: ApiKeyVault
-    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "سرویس سازگار سفارشی")
-    private val providerEndpoints = listOf("https://openrouter.ai/api/v1/chat/completions", "https://api.groq.com/openai/v1/chat/completions", "https://generativelanguage.googleapis.com", "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions", "https://api.sambanova.ai/v1/chat/completions", "https://integrate.api.nvidia.com/v1/chat/completions", "https://api.z.ai/api/paas/v4/chat/completions", "https://api.openai.com/v1/chat/completions")
+    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی")
+    private val providerEndpoints = listOf("https://openrouter.ai/api/v1/chat/completions", "https://api.groq.com/openai/v1/chat/completions", "https://generativelanguage.googleapis.com", "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/chat/completions", "https://api.sambanova.ai/v1/chat/completions", "https://integrate.api.nvidia.com/v1/chat/completions", "https://api.z.ai/api/paas/v4/chat/completions", "https://opencode.ai/inference/openai/v1/chat/completions", "https://api.openai.com/v1/chat/completions")
     private lateinit var prompt: EditText
     private lateinit var chat: LinearLayout
     private lateinit var chatScroll: ScrollView
@@ -98,6 +98,8 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val previous = savedPrefs.getInt("provider_index", savedProvider).coerceIn(providerNames.indices)
                 try { keyVault.save(previous.toString(), apiKey.text.toString()) } catch (_: Exception) {}
+                savedPrefs.edit().putString("endpoint_$previous", endpoint.text.toString())
+                    .putString("model_$previous", model.text.toString()).apply()
                 endpoint.setText(savedPrefs.getString("endpoint_$position", providerEndpoints[position]))
                 model.setText(savedPrefs.getString("model_$position", if (position == 0) "openrouter/free" else ""))
                 try { apiKey.setText(keyVault.read(position.toString())) } catch (_: Exception) { apiKey.setText("") }
@@ -114,7 +116,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) { bubble("ذخیره کلید انجام نشد: ${e.message}", false) }
         }, params(-1, -2, 8))
         settingsCard.addView(label(
-            "برای Gemini قالب درخواست اختصاصی و برای سایر گزینه‌ها قالب سازگار با OpenAI استفاده می‌شود. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود. شناسه مدل و محدودیت رایگان را در پنل رسمی همان سرویس بررسی کن.",
+            "برای Gemini قالب درخواست اختصاصی و برای سایر گزینه‌ها قالب سازگار با OpenAI استفاده می‌شود. OpenCode Console اعتباری است و رایگان محسوب نمی‌شود. کلید هر سرویس جداگانه و رمزگذاری‌شده نگهداری می‌شود. شناسه مدل و محدودیت رایگان را در پنل رسمی همان سرویس بررسی کن.",
             11f, muted
         ), params(-1, -2, 4))
         settingsCard.addView(label("دسترسی‌های موردنیاز", 14f, ink).apply {
