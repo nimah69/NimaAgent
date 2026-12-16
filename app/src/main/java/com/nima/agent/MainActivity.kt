@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             setTextColor(ink)
             setHintTextColor(muted)
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = shape(background, 18)
+            background = shape(this@MainActivity.background, 18)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
         }
         bar.addView(prompt, LinearLayout.LayoutParams(0, -2, 1f))
