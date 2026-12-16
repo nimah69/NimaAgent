@@ -137,13 +137,13 @@ class SettingsActivity : Activity() {
         provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val id = providerIds[position]
-                val previous = prefs.getInt("provider_index", id)
-                if (previous != id && ::apiKey.isInitialized) saveProviderOnly(previous)
-                endpoint.setText(prefs.getString("endpoint_$id", providerEndpoints[position]))
-                model.setText(prefs.getString("model_$id", defaultModel(id)))
-                try { apiKey.setText(keyVault.read(id.toString())) } catch (_: Exception) { apiKey.setText("") }
-                prefs.edit().putInt("provider_index", id).apply()
+                val providerId = providerIds[position]
+                val previous = prefs.getInt("provider_index", providerId)
+                if (previous != providerId && ::apiKey.isInitialized) saveProviderOnly(previous)
+                endpoint.setText(prefs.getString("endpoint_$providerId", providerEndpoints[position]))
+                model.setText(prefs.getString("model_$providerId", defaultModel(providerId)))
+                try { apiKey.setText(keyVault.read(providerId.toString())) } catch (_: Exception) { apiKey.setText("") }
+                prefs.edit().putInt("provider_index", providerId).apply()
                 refreshQuota()
             }
         }
