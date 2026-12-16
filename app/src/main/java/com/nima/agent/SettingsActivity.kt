@@ -121,7 +121,7 @@ class SettingsActivity : Activity() {
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(content, ScrollView.LayoutParams(-1, -2))
+            addView(content, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
