@@ -68,6 +68,7 @@ class CloudChatRequest(
                 val response = (if (code in 200..299) active.inputStream else active.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (cancelled.get()) return "درخواست لغو شد."
+                onQuota(candidate, headers)
                 if (code in 200..299) {
                     val json = JSONObject(response)
                     val answer = if (isGemini) {
@@ -78,7 +79,7 @@ class CloudChatRequest(
                         json.optJSONArray("choices")?.optJSONObject(0)
                             ?.optJSONObject("message")?.optString("content")
                     }?.takeIf { !it.isNullOrBlank() }
-                    if (answer != null) { onQuota(candidate, headers); return answer }
+                    if (answer != null) return answer
                     lastError = "مدل $candidate پاسخ قابل‌خواندن نداد."
                 } else {
                     lastError = "خطای سرویس برای $candidate ($code): ${response.take(900)}"
