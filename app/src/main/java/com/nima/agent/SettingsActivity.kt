@@ -27,13 +27,9 @@ class SettingsActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var quotaView: TextView
     private lateinit var keyVault: ApiKeyVault
-    private val providerIds = listOf(0, 9, 10)
-    private val providerNames = listOf("OpenRouter (فقط مدل رایگان)", "Token Harbor (رایگان)", "APInex (رایگان)")
-    private val providerEndpoints = listOf(
-        "https://openrouter.ai/api/v1/chat/completions",
-        "https://tokenharbor.ai/v1/chat/completions",
-        "https://api.apinex.bond/v1/chat/completions"
-    )
+    private val providerIds = listOf(0)
+    private val providerNames = listOf("OpenRouter (فقط مدل رایگان)")
+    private val providerEndpoints = listOf("https://openrouter.ai/api/v1/chat/completions")
     private val bg = Color.rgb(244, 245, 251)
     private val ink = Color.rgb(24, 27, 45)
     private val muted = Color.rgb(110, 116, 139)
@@ -45,11 +41,11 @@ class SettingsActivity : Activity() {
         keyVault = ApiKeyVault(this)
         val prefs = getSharedPreferences("provider_settings", MODE_PRIVATE)
         // Remove credentials and saved endpoints/models for providers that are no longer supported.
-        for (legacyId in 1..8) {
+        for (legacyId in 1..10) {
             try { keyVault.save(legacyId.toString(), "") } catch (_: Exception) {}
         }
         prefs.edit().apply {
-            for (legacyId in 1..8) {
+            for (legacyId in 1..10) {
                 remove("endpoint_$legacyId")
                 remove("model_$legacyId")
             }
@@ -91,10 +87,6 @@ class SettingsActivity : Activity() {
         model = field(section, "شناسه مدل (چند مدل را با کاما جدا کن)", "", 10)
         section.addView(chip("دریافت فهرست مدل‌های رایگان OpenRouter") { loadFreeOpenRouterModels() },
             params(-1, -2, 8))
-        section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
-            params(-1, -2, 6))
-        section.addView(chip("راهنمای اتصال رایگان APInex") { openApinexInfo() },
-            params(-1, -2, 6))
         apiKey = field(section, "کلید API این ارائه‌دهنده", "", 10).apply { inputType = 129 }
         section.addView(chip("ذخیره امن کلید و تنظیمات") { saveSettings(true) }, params(-1, -2, 10))
         section.addView(label(
@@ -158,8 +150,6 @@ class SettingsActivity : Activity() {
 
     private fun defaultModel(index: Int): String = when (index) {
         0 -> "openrouter/free"
-        9 -> "deepseek-v4.1-flash:free"
-        10 -> "free/deepseek-v4.1-flash"
         else -> ""
     }
 
@@ -211,38 +201,6 @@ class SettingsActivity : Activity() {
             } catch (e: Exception) { runOnUiThread { toast("دریافت فهرست ناموفق بود: ${e.message}") } }
         }
     }
-
-    private fun openTokenHarborInfo() {
-        AlertDialog.Builder(this).setTitle("اتصال رایگان DeepSeek از Token Harbor")
-            .setMessage(
-                "۱) در Token Harbor حساب رایگان بساز و ایمیل را تأیید کن.\n" +
-                "۲) از داشبورد یک Universal API Key بساز و در فیلد کلید API وارد کن.\n" +
-                "۳) ارائه‌دهنده Token Harbor (رایگان) را انتخاب کن.\n" +
-                "۴) نشانی API و مدل به‌صورت پیش‌فرض تنظیم شده‌اند: deepseek-v4.1-flash:free\n\n" +
-                "مدل :free هزینه توکنی ندارد و از سهمیه رایگان چرخشی هفت‌روزه استفاده می‌کند؛ سهمیه نامحدود نیست. برای جلوگیری از هزینه، شناسه مدل را به نسخه بدون :free تغییر نده."
-            )
-            .setNegativeButton("بستن", null)
-            .setPositiveButton("ساخت کلید API") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tokenharbor.ai/dashboard/api-keys")))
-            }.show()
-    }
-
-    private fun openApinexInfo() {
-        AlertDialog.Builder(this).setTitle("اتصال رایگان DeepSeek از APInex")
-            .setMessage(
-                "۱) در APInex حساب بساز و از داشبورد API Key دریافت کن.\n" +
-                "۲) ارائه‌دهنده APInex (رایگان) را انتخاب کن و کلید را وارد کن.\n" +
-                "۳) نشانی API و مدل رایگان به‌صورت پیش‌فرض تنظیم شده‌اند:\n" +
-                "https://api.apinex.bond/v1/chat/completions\n" +
-                "free/deepseek-v4.1-flash\n\n" +
-                "طبق کاتالوگ فعلی APInex، تعرفه این شناسه صفر و محدودیت رایگان ۱۵ درخواست در دقیقه برای هر حساب است. سهمیه نامحدود یا تضمین‌شده نیست و ممکن است تغییر کند. فقط شناسه دارای پیشوند free/ را استفاده کن."
-            )
-            .setNegativeButton("بستن", null)
-            .setPositiveButton("ساخت حساب و کلید API") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://apinex.bond/models/free-deepseek-v4-1-flash")))
-            }.show()
-    }
-
 
     private fun openSystemSettings(action: String) {
         try { startActivity(Intent(action)) } catch (e: Exception) { toast("بازکردن تنظیمات ناموفق بود: ${e.message}") }
