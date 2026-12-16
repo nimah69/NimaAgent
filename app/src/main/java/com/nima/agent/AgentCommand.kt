@@ -121,11 +121,11 @@ private object StrictJsonObject {
                         require(index < input.length)
                         when (val escaped = input[index++]) {
                             '"', '\\', '/' -> out.append(escaped)
-                            'b' -> out.append('\\b')
-                            'f' -> out.append('\\u000c')
-                            'n' -> out.append('\\n')
-                            'r' -> out.append('\\r')
-                            't' -> out.append('\\t')
+                            'b' -> out.append('\b')
+                            'f' -> out.append(12.toChar())
+                            'n' -> out.append('\n')
+                            'r' -> out.append('\r')
+                            't' -> out.append('\t')
                             'u' -> {
                                 require(index + 4 <= input.length)
                                 val code = input.substring(index, index + 4).toInt(16)

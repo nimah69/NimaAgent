@@ -387,7 +387,8 @@ class MainActivity : Activity() {
                     continue
                 }
 
-                val after = if (command.action == "open_app" && actionResult.startsWith("SUCCESS:")) activeService?.observeScreen()\n                    else waitForScreenChange(activeService, actionBefore ?: before, command, thisMission)
+                val after = if (command.action == "open_app" && actionResult.startsWith("SUCCESS:")) activeService?.observeScreen()
+                    else waitForScreenChange(activeService, actionBefore ?: before, command, thisMission)
                 if (after == null) {
                     if (thisMission != missionId || Thread.currentThread().isInterrupted) break
                     consecutiveFailures++
