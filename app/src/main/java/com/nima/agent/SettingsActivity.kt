@@ -27,7 +27,7 @@ class SettingsActivity : Activity() {
     private lateinit var apiKey: EditText
     private lateinit var quotaView: TextView
     private lateinit var keyVault: ApiKeyVault
-    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی")
+    private val providerNames = listOf("OpenRouter", "Groq", "Google Gemini", "Cloudflare Workers AI", "SambaNova", "NVIDIA NIM", "Z.ai", "OpenCode Console (اعتباری)", "سرویس سازگار سفارشی", "Token Harbor (رایگان)")
     private val providerEndpoints = listOf(
         "https://openrouter.ai/api/v1/chat/completions",
         "https://api.groq.com/openai/v1/chat/completions",
@@ -37,7 +37,8 @@ class SettingsActivity : Activity() {
         "https://integrate.api.nvidia.com/v1/chat/completions",
         "https://api.z.ai/api/paas/v4/chat/completions",
         "https://opencode.ai/inference/openai/v1/chat/completions",
-        "https://api.openai.com/v1/chat/completions"
+        "https://api.openai.com/v1/chat/completions",
+        "https://tokenharbor.ai/v1/chat/completions"
     )
     private val bg = Color.rgb(244, 245, 251)
     private val ink = Color.rgb(24, 27, 45)
@@ -88,10 +89,12 @@ class SettingsActivity : Activity() {
             params(-1, -2, 8))
         section.addView(chip("راهنمای مدل‌های رایگان OpenCode") { openOpenCodeInfo() },
             params(-1, -2, 6))
+        section.addView(chip("راهنمای اتصال رایگان Token Harbor") { openTokenHarborInfo() },
+            params(-1, -2, 6))
         apiKey = field(section, "کلید API این ارائه‌دهنده", "", 10).apply { inputType = 129 }
         section.addView(chip("ذخیره امن کلید و تنظیمات") { saveSettings(true) }, params(-1, -2, 10))
         section.addView(label(
-            "کلید هر ارائه‌دهنده جداگانه با Android Keystore رمزگذاری می‌شود. مدل‌های رایگان OpenCode فقط در برنامه رسمی OpenCode قابل استفاده‌اند؛ برای Nima Agent از کاتالوگ مدل‌های رایگان OpenRouter استفاده کن.",
+            "کلید هر ارائه‌دهنده جداگانه با Android Keystore رمزگذاری می‌شود. برای Token Harbor از مدل deepseek-v4.1-flash:free استفاده کن؛ این شناسه از سهمیه رایگان هفتگی استفاده می‌کند و نباید مدل پولی را جایگزین آن کنی.",
             12f, muted
         ), params(-1, -2, 10))
         content.addView(section)
@@ -133,7 +136,7 @@ class SettingsActivity : Activity() {
                 val previous = prefs.getInt("provider_index", position).coerceIn(providerNames.indices)
                 if (previous != position && ::apiKey.isInitialized) saveProviderOnly(previous)
                 endpoint.setText(prefs.getString("endpoint_$position", providerEndpoints[position]))
-                model.setText(prefs.getString("model_$position", if (position == 0) "openrouter/free" else ""))
+                model.setText(prefs.getString("model_$position", defaultModel(position)))
                 try { apiKey.setText(keyVault.read(position.toString())) } catch (_: Exception) { apiKey.setText("") }
                 prefs.edit().putInt("provider_index", position).apply()
                 refreshQuota()
@@ -141,9 +144,15 @@ class SettingsActivity : Activity() {
         }
         val initial = provider.selectedItemPosition
         endpoint.setText(prefs.getString("endpoint_$initial", providerEndpoints[initial]))
-        model.setText(prefs.getString("model_$initial", if (initial == 0) "openrouter/free" else ""))
+        model.setText(prefs.getString("model_$initial", defaultModel(initial)))
         try { apiKey.setText(keyVault.read(initial.toString())) } catch (_: Exception) { apiKey.setText("") }
         refreshQuota()
+    }
+
+    private fun defaultModel(index: Int): String = when (index) {
+        0 -> "openrouter/free"
+        9 -> "deepseek-v4.1-flash:free"
+        else -> ""
     }
 
     private fun saveProviderOnly(index: Int) {
@@ -193,6 +202,21 @@ class SettingsActivity : Activity() {
                 }
             } catch (e: Exception) { runOnUiThread { toast("دریافت فهرست ناموفق بود: ${e.message}") } }
         }
+    }
+
+    private fun openTokenHarborInfo() {
+        AlertDialog.Builder(this).setTitle("اتصال رایگان DeepSeek از Token Harbor")
+            .setMessage(
+                "۱) در Token Harbor حساب رایگان بساز و ایمیل را تأیید کن.\n" +
+                "۲) از داشبورد یک Universal API Key بساز و در فیلد کلید API وارد کن.\n" +
+                "۳) ارائه‌دهنده Token Harbor (رایگان) را انتخاب کن.\n" +
+                "۴) نشانی API و مدل به‌صورت پیش‌فرض تنظیم شده‌اند: deepseek-v4.1-flash:free\n\n" +
+                "مدل :free هزینه توکنی ندارد و از سهمیه رایگان چرخشی هفت‌روزه استفاده می‌کند؛ سهمیه نامحدود نیست. برای جلوگیری از هزینه، شناسه مدل را به نسخه بدون :free تغییر نده."
+            )
+            .setNegativeButton("بستن", null)
+            .setPositiveButton("ساخت کلید API") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tokenharbor.ai/dashboard/api-keys")))
+            }.show()
     }
 
     private fun openOpenCodeInfo() {
