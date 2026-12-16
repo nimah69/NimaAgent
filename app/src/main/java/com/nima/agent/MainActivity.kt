@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -78,6 +79,13 @@ class MainActivity : Activity() {
         settingsCard.addView(chip("تنظیم دسترسی Accessibility") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }, params(-1, -2, 12))
+        settingsCard.addView(chip("اجازه تغییر تنظیمات سیستم (نور صفحه)") {
+            requestWriteSettingsAccess()
+        }, params(-1, -2, 8))
+        settingsCard.addView(label(
+            "برای تغییر مستقیم روشنایی، اندروید باید این دسترسی ویژه را یک‌بار به Nima Agent بدهد.",
+            11f, muted
+        ), params(-1, -2, 4))
         root.addView(settingsCard, params(-1, -2, 4).apply { setMargins(dp(12), dp(4), dp(12), 0) })
 
         chat = LinearLayout(this).apply {
@@ -208,8 +216,34 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (runner != null) return
-        status.text = if (NimaAccessibilityService.isConnected) "● سرویس متصل است"
+        val accessibility = if (NimaAccessibilityService.isConnected) "● سرویس متصل است"
         else "○ سرویس متصل نیست (برای تنظیم لمس کن)"
+        val writeAccess = if (Settings.System.canWrite(this)) "مجوز تغییر تنظیمات: فعال"
+        else "مجوز تغییر تنظیمات: غیرفعال"
+        status.text = "$accessibility | $writeAccess"
+    }
+
+    private fun requestWriteSettingsAccess() {
+        if (Settings.System.canWrite(this)) {
+            bubble("مجوز تغییر تنظیمات سیستم قبلاً فعال شده است.", false)
+            return
+        }
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            bubble("بازکردن صفحه مجوز ممکن نشد: " + e.message, false)
+        }
+    }
+
+    private fun isBrightnessRequest(message: String): Boolean {
+        val normalized = message.replace("ي", "ی").replace("ك", "ک")
+            .replace(" ", "").replace("‌", "").lowercase()
+        return normalized.contains("نورصفحه") || normalized.contains("روشناییصفحه") ||
+            normalized.contains("نورنمایشگر") || normalized.contains("روشنایینمایشگر")
     }
 
     private fun send() {
@@ -218,6 +252,14 @@ class MainActivity : Activity() {
         val url = endpoint.text.toString().trim()
         val modelId = model.text.toString().trim()
         if (message.isEmpty()) return
+        if (isBrightnessRequest(message) && !Settings.System.canWrite(this)) {
+            AlertDialog.Builder(this).setTitle("مجوز تغییر روشنایی")
+                .setMessage("برای تغییر مستقیم نور صفحه، اندروید باید اجازه «تغییر تنظیمات سیستم» را به Nima Agent بدهد. در صفحه بعد گزینه اجازه تغییر تنظیمات را فعال کن و سپس به برنامه برگرد و دستور را دوباره بفرست.")
+                .setNegativeButton("بعداً", null)
+                .setPositiveButton("رفتن به تنظیمات") { _, _ -> requestWriteSettingsAccess() }
+                .show()
+            return
+        }
         if (key.isEmpty() || modelId.isEmpty() || !url.startsWith("https://")) {
             settingsCard.visibility = View.VISIBLE
             bubble("کلید API، شناسه مدل و نشانی HTTPS را در تنظیمات وارد کن.", false)
