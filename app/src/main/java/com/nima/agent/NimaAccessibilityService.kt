@@ -3,11 +3,13 @@ package com.nima.agent
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.os.Bundle
 
 class NimaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isConnected = true
+        instance = this
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -47,14 +49,51 @@ class NimaAccessibilityService : AccessibilityService() {
         }
     }
 
+
+    fun performLocalAction(action: String, target: String = "", value: String = ""): String {
+        val root = rootInActiveWindow ?: return "صفحه فعال در دسترس نیست."
+        try {
+            when (action.lowercase()) {
+                "scroll_forward" -> return if (root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) "اسکرول رو به پایین انجام شد." else "ناحیه قابل‌اسکرول پیدا نشد."
+                "scroll_backward" -> return if (root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) "اسکرول رو به بالا انجام شد." else "ناحیه قابل‌اسکرول پیدا نشد."
+                "click" -> {
+                    if (target.isBlank()) return "هدف کلیک مشخص نیست."
+                    val matches = root.findAccessibilityNodeInfosByText(target)
+                    for (node in matches) {
+                        var candidate: AccessibilityNodeInfo? = node
+                        var depth = 0
+                        while (candidate != null && depth++ < 8) {
+                            if (candidate.isClickable && candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "روی هدف انتخاب‌شده کلیک شد."
+                            candidate = candidate.parent
+                        }
+                    }
+                    return "عنصر قابل‌کلیک پیدا نشد."
+                }
+                "type" -> {
+                    if (value.isBlank()) return "متن برای تایپ خالی است."
+                    val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "فیلد ورودی فعال پیدا نشد."
+                    if (!focused.isEditable || focused.isPassword) return "این فیلد قابل‌ویرایش نیست یا فیلد رمز است."
+                    val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.take(500)) }
+                    return if (focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) "متن در فیلد فعال وارد شد." else "تایپ در این فیلد ممکن نشد."
+                }
+                else -> return "عملیات ناشناخته است."
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
     override fun onInterrupt() {}
 
     override fun onDestroy() {
         isConnected = false
+        instance = null
         super.onDestroy()
     }
 
     companion object {
+        @Volatile var instance: NimaAccessibilityService? = null
+            private set
         @Volatile var isConnected = false
             private set
         @Volatile var lastObservedPackage = "هنوز رویدادی دریافت نشده"
