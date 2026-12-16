@@ -44,7 +44,7 @@ object AppNameMatcher {
         .replace('ك', 'ک')
         .replace("ـ", "")
         .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace(Regex("[\\u200c\\u200d\\u200e\\u200f]"), "")
+        .replace(Regex("[\\u200c\\u200d\\u200e\\u200f]"), " ")
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim()
         .replace(Regex("\\s+"), " ")
