@@ -76,14 +76,27 @@ class MainActivity : Activity() {
         model = setting("شناسه مدل", "openai/gpt-4o-mini")
         apiKey = setting("کلید API (فقط تا بسته‌شدن برنامه)", "")
         apiKey.inputType = 129
-        settingsCard.addView(chip("تنظیم دسترسی Accessibility") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }, params(-1, -2, 12))
+        settingsCard.addView(label("دسترسی‌های موردنیاز", 14f, ink).apply {
+            paint.isFakeBoldText = true
+        }, params(-1, -2, 10))
+        settingsCard.addView(chip("فعال‌سازی کنترل صفحه (Accessibility)") {
+            openSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        }, params(-1, -2, 8))
         settingsCard.addView(chip("اجازه تغییر تنظیمات سیستم (نور صفحه)") {
             requestWriteSettingsAccess()
         }, params(-1, -2, 8))
         settingsCard.addView(label(
-            "برای تغییر مستقیم روشنایی، اندروید باید این دسترسی ویژه را یک‌بار به Nima Agent بدهد.",
+            "مدیریت مجوزهای برنامه، اعلان‌ها و سایر دسترسی‌های قابل‌کنترل در اندروید",
+            11f, muted
+        ), params(-1, -2, 4))
+        settingsCard.addView(chip("مدیریت مجوزها و اطلاعات برنامه") {
+            openAppDetails()
+        }, params(-1, -2, 8))
+        settingsCard.addView(chip("بازکردن تنظیمات کلی گوشی") {
+            openSystemSettings(Settings.ACTION_SETTINGS)
+        }, params(-1, -2, 8))
+        settingsCard.addView(label(
+            "فقط دسترسی‌های لازم فعال شوند. اندروید اجازه اعطای خودکار همه مجوزها را نمی‌دهد؛ هر مجوز حساس باید در صفحه رسمی سیستم و با انتخاب خودت فعال شود.",
             11f, muted
         ), params(-1, -2, 4))
         root.addView(settingsCard, params(-1, -2, 4).apply { setMargins(dp(12), dp(4), dp(12), 0) })
@@ -221,6 +234,25 @@ class MainActivity : Activity() {
         val writeAccess = if (Settings.System.canWrite(this)) "مجوز تغییر تنظیمات: فعال"
         else "مجوز تغییر تنظیمات: غیرفعال"
         status.text = "$accessibility | $writeAccess"
+    }
+
+    private fun openSystemSettings(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (e: Exception) {
+            bubble("بازکردن تنظیمات ممکن نشد: " + e.message, false)
+        }
+    }
+
+    private fun openAppDetails() {
+        try {
+            startActivity(Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            ))
+        } catch (e: Exception) {
+            bubble("بازکردن صفحه اطلاعات برنامه ممکن نشد: " + e.message, false)
+        }
     }
 
     private fun requestWriteSettingsAccess() {
