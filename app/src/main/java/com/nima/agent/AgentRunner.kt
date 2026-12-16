@@ -15,7 +15,6 @@ class AgentRunner(
     private val url: String,
     private val key: String,
     private val model: String,
-    private val providerId: String,
     private val onQuota: (String, Map<String, String>) -> Unit,
     private val status: (String) -> Unit
 ) {
