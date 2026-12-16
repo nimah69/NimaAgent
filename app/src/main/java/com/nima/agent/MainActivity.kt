@@ -192,7 +192,8 @@ class MainActivity : Activity() {
 
     private fun send() {
         val prefs = getSharedPreferences("provider_settings", MODE_PRIVATE)
-        val selectedProvider = prefs.getInt("provider_index", 0)
+        val storedProvider = prefs.getInt("provider_index", 0)
+        val selectedProvider = if (storedProvider in listOf(0, 9, 10)) storedProvider else 0
         val url = prefs.getString("endpoint_$selectedProvider", "")?.trim().orEmpty()
         val modelId = prefs.getString("model_$selectedProvider", "")?.trim().orEmpty()
         val key = try { ApiKeyVault(this).read(selectedProvider.toString()) } catch (_: Exception) { "" }
